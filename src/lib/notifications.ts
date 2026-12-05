@@ -1,0 +1,68 @@
+import "server-only";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { FriendshipStatus, NotificationType, ParticipationStatus, Person, PlanStatus } from "@/lib/types";
+
+const PERSON = "user_id, first_name, last_name, avatar_url";
+
+export type NotificationItem = {
+  notification_id: number;
+  type: NotificationType;
+  created_at: string;
+  read: boolean;
+  actor: Person | null;
+  /** null when I can no longer see the plan (e.g. a cancelled plan I was only invited to) */
+  plan: { plan_id: number; title: string; status: PlanStatus } | null;
+  plan_id: number | null;
+  friendship: { friendship_id: number; status: FriendshipStatus } | null;
+  /** My status in the plan right now, so an invite can be answered from the notification */
+  my_plan_status: ParticipationStatus | null;
+};
+
+type Row = {
+  notification_id: number;
+  type: NotificationType;
+  created_at: string;
+  read_at: string | null;
+  plan_id: number | null;
+  actor: Person | null;
+  plan: { plan_id: number; title: string; status: PlanStatus } | null;
+  friendship: { friendship_id: number; status: FriendshipStatus } | null;
+};
+
+/** My latest notifications (in-app only, DECISIONS) and how many are unread */
+export async function getNotifications(supabase: SupabaseClient, me: string) {
+  const [{ data }, { count }] = await Promise.all([
+    supabase
+      .from("notifications")
+      .select(
+        `notification_id, type, created_at, read_at, plan_id,
+         actor:users!notifications_actor_id_fkey(${PERSON}),
+         plan:plans(plan_id, title, status),
+         friendship:friendships(friendship_id, status)`,
+      )
+      .order("created_at", { ascending: false })
+      .limit(40)
+      .returns<Row[]>(),
+    supabase.from("notifications").select("notification_id", { count: "exact", head: true }).is("read_at", null),
+  ]);
+  const rows = data ?? [];
+
+  const planIds = [...new Set(rows.map((r) => r.plan_id).filter((id): id is number => id !== null))];
+  const { data: mine } = planIds.length
+    ? await supabase.from("plan_participants").select("plan_id, status").eq("user_id", me).in("plan_id", planIds)
+    : { data: [] as { plan_id: number; status: ParticipationStatus }[] };
+  const myStatus = new Map((mine ?? []).map((r) => [r.plan_id, r.status as ParticipationStatus]));
+
+  const items: NotificationItem[] = rows.map((r) => ({
+    notification_id: r.notification_id,
+    type: r.type,
+    created_at: r.created_at,
+    read: r.read_at !== null,
+    actor: r.actor,
+    plan: r.plan,
+    plan_id: r.plan_id,
+    friendship: r.friendship,
+    my_plan_status: r.plan_id ? (myStatus.get(r.plan_id) ?? null) : null,
+  }));
+  return { items, unread: count ?? 0 };
+}

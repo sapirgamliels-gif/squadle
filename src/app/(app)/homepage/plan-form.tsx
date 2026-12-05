@@ -1,0 +1,202 @@
+"use client";
+
+import { useEffect, useMemo, useState, useTransition } from "react";
+import { AudiencePicker, PeoplePicker, type Audience, type GroupOption } from "@/components/audience-picker";
+import { dayLabel, hhmm, todayIL } from "@/lib/calendar";
+import type { PlanDetail } from "@/lib/plans";
+import type { Person } from "@/lib/types";
+import { createPlan, findFreeTogether, updatePlan, type FreeTogether } from "./plan-actions";
+
+export type PlanFormStart = { date?: string; time?: string; friendIds?: string[] };
+
+/**
+ * Make a plan or edit one (SPEC 3.2, DECISIONS: only the title is required; date, time,
+ * place and invitees can come later). New plans also pick invitees, and see when all of
+ * them are free.
+ */
+export function PlanForm({
+  plan,
+  start,
+  friends,
+  groups,
+  onSaved,
+  onCancel,
+}: {
+  plan?: PlanDetail;
+  start?: PlanFormStart;
+  friends: Person[];
+  groups: GroupOption[];
+  onSaved: (planId: number) => void;
+  onCancel: () => void;
+}) {
+  const [title, setTitle] = useState(plan?.title ?? "");
+  const [date, setDate] = useState(plan?.plan_date ?? start?.date ?? "");
+  const [time, setTime] = useState(plan?.start_time ? hhmm(plan.start_time) : (start?.time ?? ""));
+  const [location, setLocation] = useState(plan?.location ?? "");
+  const [audience, setAudience] = useState<Audience>({
+    visibility: plan?.visibility ?? "all_friends",
+    groupIds: plan?.audience?.groupIds ?? [],
+    friendIds: plan?.audience?.friendIds ?? [],
+  });
+  const [inviteGroups, setInviteGroups] = useState<number[]>([]);
+  const [inviteFriends, setInviteFriends] = useState<string[]>(start?.friendIds ?? []);
+  const [error, setError] = useState<string | null>(null);
+  const [pending, startSaving] = useTransition();
+
+  // Everyone invited right now (groups copied once, at saving)
+  const invitees = useMemo(() => {
+    const ids = new Set(inviteFriends);
+    for (const g of groups) if (inviteGroups.includes(g.group_id)) g.member_ids.forEach((id) => ids.add(id));
+    return [...ids].sort();
+  }, [inviteFriends, inviteGroups, groups]);
+
+  return (
+    <form
+      className="space-y-4"
+      onSubmit={(e) => {
+        e.preventDefault();
+        setError(null);
+        startSaving(async () => {
+          const details = { title, date, time, location };
+          const res = plan
+            ? await updatePlan(plan.plan_id, details, audience)
+            : await createPlan(details, audience, { groupIds: inviteGroups, friendIds: inviteFriends });
+          if (!res.ok) return setError(res.error);
+          onSaved(plan?.plan_id ?? res.planId!);
+        });
+      }}
+    >
+      <label className="block">
+        <span className="sq-label">What&apos;s the plan?</span>
+        <input
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+          maxLength={80}
+          required
+          placeholder="Pizza night"
+          className="sq-field !bg-white"
+        />
+      </label>
+
+      {!plan && (
+        <fieldset className="space-y-2">
+          <legend className="sq-label">
+            Invite <span className="font-normal text-muted">(optional)</span>
+          </legend>
+          <PeoplePicker
+            groups={groups}
+            friends={friends}
+            groupIds={inviteGroups}
+            friendIds={inviteFriends}
+            onChange={(g, f) => {
+              setInviteGroups(g);
+              setInviteFriends(f);
+            }}
+          />
+          <FreeTogetherHint
+            invitees={invitees}
+            onPick={(w) => {
+              setDate(w.date);
+              setTime(w.start);
+            }}
+          />
+        </fieldset>
+      )}
+
+      <div className="grid grid-cols-2 gap-3">
+        <label className="block">
+          <span className="sq-label">
+            Date <span className="font-normal text-muted">(optional)</span>
+          </span>
+          <input type="date" min={todayIL()} value={date} onChange={(e) => setDate(e.target.value)} className="sq-field !bg-white" />
+        </label>
+        <label className="block">
+          <span className="sq-label">
+            Time <span className="font-normal text-muted">(optional)</span>
+          </span>
+          <input
+            type="time"
+            step={900}
+            value={time}
+            onChange={(e) => setTime(e.target.value)}
+            disabled={!date}
+            className="sq-field !bg-white"
+          />
+        </label>
+      </div>
+      <label className="block">
+        <span className="sq-label">
+          Place <span className="font-normal text-muted">(optional)</span>
+        </span>
+        <input
+          value={location}
+          onChange={(e) => setLocation(e.target.value)}
+          maxLength={120}
+          placeholder="Where?"
+          className="sq-field !bg-white"
+        />
+      </label>
+      <p className="sq-muted -mt-2">Anything you leave open, friends who ask to join can suggest.</p>
+
+      <AudiencePicker
+        value={audience}
+        onChange={setAudience}
+        groups={groups}
+        friends={friends}
+        legend="Who can see it and ask to join"
+      />
+
+      {error && (
+        <p role="alert" className="rounded-2xl bg-[#FFE4EC] px-4 py-3 text-[15px] font-semibold">
+          {error}
+        </p>
+      )}
+      <div className="flex gap-2">
+        <button type="submit" className="sq-btn sq-btn--primary" disabled={pending}>
+          {pending ? "Saving…" : plan ? "Save changes" : "Make the plan"}
+        </button>
+        <button type="button" className="sq-btn sq-btn--ghost" onClick={onCancel} disabled={pending}>
+          Cancel
+        </button>
+      </div>
+    </form>
+  );
+}
+
+/** DECISIONS: after the host picks invitees, show when all of them are free */
+function FreeTogetherHint({ invitees, onPick }: { invitees: string[]; onPick: (w: FreeTogether) => void }) {
+  const [result, setResult] = useState<{ key: string; windows: FreeTogether[] } | null>(null);
+  const [, start] = useTransition();
+  const key = invitees.join();
+
+  useEffect(() => {
+    if (!key) return;
+    const timer = setTimeout(() => {
+      start(async () => setResult({ key, windows: await findFreeTogether(key.split(",")) }));
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [key]);
+
+  if (!key) return null;
+  if (!result || result.key !== key) return <p className="sq-muted">Checking when they&apos;re free…</p>;
+  const everyone = invitees.length === 1 ? "they're" : `all ${invitees.length} are`;
+  if (result.windows.length === 0)
+    return <p className="sq-muted">No time in the next 60 days when {everyone} free (from the free time they share with you).</p>;
+  return (
+    <div className="rounded-2xl bg-[#D7F5EA] p-3">
+      <p className="mb-2 font-semibold">When {everyone} free:</p>
+      <div className="flex flex-wrap gap-2">
+        {result.windows.map((w) => (
+          <button
+            key={`${w.date}-${w.start}`}
+            type="button"
+            onClick={() => onPick(w)}
+            className="rounded-full bg-white px-3 py-1.5 text-[14px] font-semibold hover:ring-2 hover:ring-green"
+          >
+            {dayLabel(w.date).replace(/^(\w{3})\w*/, "$1")} · {w.start}–{w.end}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
