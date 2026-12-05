@@ -5,6 +5,7 @@ import { useState, useTransition } from "react";
 import { Avatar } from "@/components/avatar";
 import { Overlay } from "@/components/overlay";
 import { PeoplePicker, type GroupOption } from "@/components/audience-picker";
+import { InviteByPhone } from "@/components/invite-by-phone";
 import { dayLabel, hhmm, todayIL } from "@/lib/calendar";
 import { fullName } from "@/lib/format";
 import type { PlanDetail, Suggestion } from "@/lib/plans";
@@ -14,6 +15,7 @@ import {
   answerRequest,
   applySuggestion,
   cancelPlan,
+  inviteNewFriend,
   inviteToPlan,
   leavePlan,
   requestToJoin,
@@ -332,7 +334,9 @@ function InviteMore({
   run: (a: () => Promise<PlanResult>, after?: () => void) => void;
   onDone: () => void;
 }) {
-  const involved = new Set([...plan.confirmed, ...plan.pending.map((p) => p.person)].map((p) => p.user_id));
+  const involved = new Set(
+    [...plan.confirmed, ...plan.pending.map((p) => p.person), ...plan.awaitingFriends].map((p) => p.user_id),
+  );
   const available = friends.filter((f) => !involved.has(f.user_id));
   const [groupIds, setGroupIds] = useState<number[]>([]);
   const [friendIds, setFriendIds] = useState<string[]>([]);
@@ -349,6 +353,16 @@ function InviteMore({
           setGroupIds(g);
           setFriendIds(f);
         }}
+      />
+      <InviteByPhone
+        busy={pending}
+        pickedIds={[...involved, ...friendIds]}
+        onPick={(person, kind) =>
+          kind === "friend"
+            ? setFriendIds((ids) => [...ids, person.user_id])
+            : // Not friends yet: the friend request (with the invite waiting on it) goes out now
+              run(() => inviteNewFriend(plan.plan_id, person.user_id))
+        }
       />
       <div className="flex gap-2">
         <button
@@ -378,7 +392,8 @@ function HostPending({
 }) {
   const requests = plan.pending.filter((p) => p.status === "requested");
   const invited = plan.pending.filter((p) => p.status === "invited");
-  if (requests.length + invited.length === 0) return null;
+  const waiting = plan.awaitingFriends;
+  if (requests.length + invited.length + waiting.length === 0) return null;
   return (
     <>
       {requests.length > 0 && (
@@ -440,6 +455,20 @@ function HostPending({
               </li>
             ))}
           </ul>
+        </section>
+      )}
+      {waiting.length > 0 && (
+        <section>
+          <h3 className="sq-card-title mb-2">Waiting on your friend request ({waiting.length})</h3>
+          <ul className="sq-card !py-1">
+            {waiting.map((p) => (
+              <li key={p.user_id} className="flex items-center gap-3 py-2">
+                <Avatar user={p} size={32} />
+                <span className="truncate font-semibold">{fullName(p)}</span>
+              </li>
+            ))}
+          </ul>
+          <p className="sq-muted mt-1.5 px-1">They get the invite once they accept.</p>
         </section>
       )}
     </>

@@ -301,3 +301,53 @@ select save_friend_group(null, '  ');
 \echo 'EXPECT ERR a stranger as member'
 select save_friend_group((select group_id from friend_groups where name = 'Hike crew'), 'Hike crew', array[:d]::uuid[]);
 reset role;
+
+\echo '=== INVITE SOMEONE WHO ISN''T A FRIEND YET'
+\set e '''00000000-0000-0000-0000-0000000000e1'''
+\set f '''00000000-0000-0000-0000-0000000000f1'''
+\set g '''00000000-0000-0000-0000-0000000000a2'''
+\set h '''00000000-0000-0000-0000-0000000000a3'''
+insert into auth.users (id, email, raw_user_meta_data) values
+ (:e, 'eli@x.com', '{"first_name":"Eli","last_name":"E","phone":"0506000001"}'),
+ (:f, 'fay@x.com', '{"first_name":"Fay","last_name":"F","phone":"0506000002"}'),
+ (:g, 'gil@x.com', '{"first_name":"Gil","last_name":"G","phone":"0506000003"}'),
+ (:h, 'hod@x.com', '{"first_name":"Hod","last_name":"H","phone":"0506000004"}');
+set role authenticated;
+set request.jwt.claim.sub = :h;
+select send_friend_request(:e) as hod_asks_eli;
+set request.jwt.claim.sub = :e;
+select create_plan('Picnic', p_new_friend_ids => array[:f, :g]::uuid[]) as picnic \gset
+select f.addressee_id = :f as to_fay, count(*) from pending_plan_invites w join friendships f using (friendship_id) group by 1 order by 1;
+\echo '--- someone who already asked me: friends right away, invited right away'
+select invite_new_friend(:picnic, :h) as hod;
+select send_friend_request(:h) as eli_and_hod;
+set request.jwt.claim.sub = :f;
+select count(*) as fay_sees_picnic_before from plans where plan_id = :picnic;
+select count(*) as fay_participations_before from plan_participants where plan_id = :picnic;
+\echo 'EXPECT ERR only the host invites'
+select invite_new_friend(:picnic, :g);
+\echo 'EXPECT ERR no waiting invites by hand'
+insert into pending_plan_invites values ((select friendship_id from friendships where addressee_id = :f), :picnic);
+\echo '--- Fay accepts: the invite arrives'
+update friendships set status = 'accepted' where addressee_id = :f;
+select status from plan_participants where plan_id = :picnic and user_id = :f;
+select type from notifications where recipient_id = :f order by notification_id;
+select count(*) as fay_sees_picnic_after from plans where plan_id = :picnic;
+\echo '--- Gil declines: no invite'
+set request.jwt.claim.sub = :g;
+update friendships set status = 'declined' where addressee_id = :g;
+select count(*) as gil_participations from plan_participants where plan_id = :picnic;
+set request.jwt.claim.sub = :e;
+select count(*) as waiting_left from pending_plan_invites;
+\echo '--- a plan cancelled before the answer: no invite'
+select create_plan('Movie') as movie \gset
+reset role;
+delete from friendships where :h in (requester_id, addressee_id);
+set role authenticated;
+set request.jwt.claim.sub = :e;
+select invite_new_friend(:movie, :h) as hod_again;
+update plans set status = 'cancelled' where plan_id = :movie;
+set request.jwt.claim.sub = :h;
+update friendships set status = 'accepted' where addressee_id = :h;
+select count(*) as hod_in_movie from plan_participants where plan_id = :movie and user_id = :h;
+reset role;

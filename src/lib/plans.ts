@@ -30,6 +30,8 @@ export type PlanDetail = {
   confirmed: Person[];
   /** Pending invites and join requests: host only (DECISIONS) */
   pending: PendingPerson[];
+  /** Host only: people who get the invite once they accept my friend request */
+  awaitingFriends: Person[];
   /** Who can see the plan: host only */
   audience: { groupIds: number[]; friendIds: string[] } | null;
 };
@@ -68,7 +70,7 @@ export async function getPlanDetail(supabase: SupabaseClient, planId: number, me
   if (!plan) return null;
   const isHost = plan.host.user_id === me;
 
-  const [{ data: rows }, groupsRes, friendsRes] = await Promise.all([
+  const [{ data: rows }, groupsRes, friendsRes, waitingRes] = await Promise.all([
     supabase
       .from("plan_participants")
       .select(
@@ -80,6 +82,13 @@ export async function getPlanDetail(supabase: SupabaseClient, planId: number, me
       .returns<ParticipantRow[]>(),
     isHost ? supabase.from("plan_visible_groups").select("group_id").eq("plan_id", planId) : null,
     isHost ? supabase.from("plan_visible_friends").select("user_id").eq("plan_id", planId) : null,
+    isHost
+      ? supabase
+          .from("pending_plan_invites")
+          .select(`friendship:friendships(person:users!friendships_addressee_id_fkey(${PERSON}))`)
+          .eq("plan_id", planId)
+          .returns<{ friendship: { person: Person } }[]>()
+      : null,
   ]);
 
   const all = rows ?? [];
@@ -105,6 +114,7 @@ export async function getPlanDetail(supabase: SupabaseClient, planId: number, me
             suggestion: r.status === "requested" ? toSuggestion(r.join_suggestions) : null,
           }))
       : [],
+    awaitingFriends: (waitingRes?.data ?? []).map((w) => w.friendship.person),
     audience: isHost
       ? {
           groupIds: (groupsRes?.data ?? []).map((g: { group_id: number }) => g.group_id),

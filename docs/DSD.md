@@ -210,6 +210,14 @@ Rules for 13–14: only `confirmed` participants view and add; not on a cancelle
 
 Rules: a CHECK ties each type to the right reference (friend types → friendship_id; plan types → plan_id). The text shown is built from the type and the referenced rows, so names and titles aren't copied in. Rows are created by database triggers, not by the app.
 
+### 16. PENDING_PLAN_INVITES — plan invites waiting for a friend request to be accepted
+| Column | Type | Keys / rules |
+|---|---|---|
+| friendship_id | bigint | PK, FK → FRIENDSHIPS |
+| plan_id | bigint | PK, FK → PLANS |
+
+Rules: added only by the plan's host, who sent the friend request, while it's pending. When the request is accepted, each row becomes a PLAN_PARTICIPANTS row with status `invited` (if the plan is still active) and is removed; when it's declined or withdrawn, the rows are removed. Only the host can see them.
+
 ## Relationships and cardinality (min, max)
 
 | # | Relationship | Side A (min,max) | Side B (min,max) | Meaning |
@@ -234,6 +242,8 @@ Rules: a CHECK ties each type to the right reference (friend types → friendshi
 | 18 | USERS causes NOTIFICATIONS | USERS (0,N) | NOTIFICATIONS (0,1) | actor is optional |
 | 19 | FRIENDSHIPS referenced by NOTIFICATIONS | FRIENDSHIPS (0,N) | NOTIFICATIONS (0,1) | |
 | 20 | PLANS referenced by NOTIFICATIONS | PLANS (0,N) | NOTIFICATIONS (0,1) | |
+| 21 | FRIENDSHIPS hold PENDING_PLAN_INVITES | FRIENDSHIPS (0,N) | PENDING_PLAN_INVITES (1,1) | only while the request is pending |
+| 22 | PLANS hold PENDING_PLAN_INVITES | PLANS (0,N) | PENDING_PLAN_INVITES (1,1) | |
 
 ## Computed in queries, not stored
 - **Friends list:** FRIENDSHIPS with status `accepted`, in either direction.

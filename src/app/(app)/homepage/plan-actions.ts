@@ -24,6 +24,8 @@ const KNOWN = [
   "We couldn't find that plan",
   "The host can't leave. Cancel the plan instead",
   "That change isn't allowed",
+  "That's you",
+  "Send them a friend request first",
 ];
 const fail = (message: string | undefined, fallback = "That didn't go through. Try again"): PlanResult => ({
   ok: false,
@@ -47,7 +49,7 @@ function checkDetails(d: PlanDetailsInput): string | null {
 export async function createPlan(
   details: PlanDetailsInput,
   audience: PlanAudienceInput,
-  invite: { groupIds: number[]; friendIds: string[] },
+  invite: { groupIds: number[]; friendIds: string[]; newFriendIds: string[] },
 ): Promise<PlanResult> {
   const problem = checkDetails(details);
   if (problem) return { ok: false, error: problem };
@@ -65,6 +67,8 @@ export async function createPlan(
     p_visible_friend_ids: audience.friendIds,
     p_invite_group_ids: invite.groupIds,
     p_invite_friend_ids: invite.friendIds,
+    // Not friends yet: a friend request goes out, with the invite waiting on it
+    p_new_friend_ids: invite.newFriendIds,
   });
   if (error) return fail(error.message, "The plan didn't save. Try again");
   refresh();
@@ -120,6 +124,15 @@ export async function inviteToPlan(planId: number, groupIds: number[], friendIds
     p_group_ids: groupIds,
     p_friend_ids: friendIds,
   });
+  if (error) return fail(error.message);
+  refresh();
+  return { ok: true };
+}
+
+/** Invite someone found by phone: a friend now, anyone else once they accept my friend request */
+export async function inviteNewFriend(planId: number, userId: string): Promise<PlanResult> {
+  const { supabase } = await requireUser();
+  const { error } = await supabase.rpc("invite_new_friend", { p_plan_id: planId, p_user: userId });
   if (error) return fail(error.message);
   refresh();
   return { ok: true };

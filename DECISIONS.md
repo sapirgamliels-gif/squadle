@@ -9,6 +9,7 @@ These decisions override SPEC.md wherever the two differ.
 
 ## Homepage
 - The homepage (/homepage) is the calendar. Month view, navigate between months, day cells show plans, my free time and friends' visible free time.
+- The Squadle logo in the header links to the homepage.
 
 ## General
 - App name: Squadle.
@@ -32,12 +33,14 @@ These decisions override SPEC.md wherever the two differ.
 - A group is NOT a shared space: it has no chat, no album and no activities of its own.
 - Only confirmed friends can be added to a group.
 - Friends are searched by phone number.
+- Add a friend while inviting: when inviting people to a plan (at creation or later), the host can search by phone and invite someone who isn't a friend yet. A friend request goes out with the plan invite waiting on it. Once they accept the friendship, the invite is sent (if the plan is still active). Until then they don't see the plan. If they decline, the waiting invite is dropped. The host sees them under "Waiting on your friend request".
+- Invite someone who isn't on Squadle yet: if the phone number isn't registered, an "Invite to Squadle" button opens the phone's share sheet (WhatsApp, SMS, etc.) with a personal join link. Squadle never sends SMS itself. Whoever registers through the link automatically gets a friend request from the inviter, and if the invite came from a plan, the plan invite too (waiting on the friendship, as above). Invitations are stored in their own table.
 - When a friendship ends, the two people are removed from each other's private groups and visibility lists, and pending invites/requests between them are cancelled. Plans they already joined stay as they are.
 
 ## Activities (plans)
 - You create a plan, not a group. A plan can start with only a title.
   Date, time, location and invited people are all optional at creation and can be added later.
-- Details the creator didn't set can be proposed by people who want to join the plan.
+- Details the creator didn't set are worked out inside the plan: "Find a time" for the date and time, and location suggestions for the place (below).
 - The people invited to an activity are the "group" of that activity only. Don't mix them with Friend Groups.
 - Inviting a Friend Group = invite the people who are in the group at that moment (a one-time shortcut). Later changes to the group don't affect the activity.
 - Visibility by Friend Group is live: adding or removing someone from the group immediately changes what they can see.
@@ -47,12 +50,25 @@ These decisions override SPEC.md wherever the two differ.
 - The album of an activity is visible only to its confirmed participants.
 - A plan opens as an overlay on top of the calendar: a bottom sheet on mobile, a centered modal with a dimmed page behind it on desktop. It has its own URL (e.g. /homepage?plan=ID) so it can be shared by link.
 - A cancelled plan is shown to its participants as cancelled (greyed out). It doesn't appear in history or albums.
-- When requesting to join, a friend can suggest a date, time or location. The host decides whether to update the plan. No voting in the MVP.
+- ~~When requesting to join, a friend can suggest a date, time or location.~~ Replaced by "Find a time" and location suggestions below (the JOIN_SUGGESTIONS table is removed). A join request is now just a request.
 - Only the host can invite people.
 - Anyone who can see a plan can see its confirmed participants. Pending invites and join requests are visible only to the host.
 - When the host changes the date, time or location, participants are notified.
 - Someone who left a plan or was declined can request to join again, with only one pending request at a time.
 - A plan's album (photos and notes) opens on the plan's date: content can be added only from that date onward. A plan without a date has no album yet.
+
+## Finding a time for a plan (when it has no date yet)
+- Happens after the plan is created. A plan without a date shows a "Find a time" section.
+- Everyone in the plan (the host, invitees and confirmed participants) can mark the dates and time windows they're free for this plan, and change their marks until the host decides.
+- My free time slots on the calendar are offered as suggested marks, which I confirm.
+- The plan shows the overlap: for each date and time, how many people are free and who, with the best options at the top. It also shows who hasn't marked yet. The overlap is computed, not stored.
+- The host picks the final date and time with one tap: the plan gets that date, marking closes, and everyone in the plan is notified.
+- The host can still set the date directly at any time, without waiting for marks. Marking is open only while the plan has no date.
+
+## Location suggestions (when a plan has no location yet)
+- Anyone in the plan (host, invitees, participants) can suggest a location. Suggestions appear as a list inside the plan, with who suggested each one.
+- The host picks one with one tap: it becomes the plan's location, and everyone in the plan is notified.
+- The host can also set the location directly at any time. No voting in the MVP.
 
 ## Free time
 - A user's free time slots can't overlap each other.
@@ -65,6 +81,8 @@ These decisions override SPEC.md wherever the two differ.
 - All requests and updates (friend requests, activity invitations, join requests, cancellations) appear in a notifications panel that opens as an overlay (bell icon) on top of the current page.
 - It is not a separate page.
 - MVP: in-app notifications only. No push, no email.
+- Real-time: new notifications appear immediately, without refreshing (Supabase Realtime). The bell's badge updates live, and a small toast briefly shows the new notification (e.g. "Dana marked her availability for Friday drinks").
+- Inside an open plan, new availability marks and location suggestions also appear live.
 
 ## Database design rules
 Design the database as a relational model normalized to 3NF:
