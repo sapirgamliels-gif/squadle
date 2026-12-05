@@ -1,12 +1,12 @@
 "use client";
 
 import { useActionState } from "react";
-import { signUp } from "../actions";
+import { register } from "../actions";
 import { SubmitButton } from "@/components/submit-button";
 import { FormMessage } from "@/components/form-message";
 
-export function SignupForm({ next = "/" }: { next?: string }) {
-  const [state, action] = useActionState(signUp, undefined);
+export function RegisterForm({ next = "/homepage" }: { next?: string }) {
+  const [state, action] = useActionState(register, undefined);
 
   if (state?.notice) return <FormMessage notice={state.notice} />;
 
@@ -30,6 +30,7 @@ export function SignupForm({ next = "/" }: { next?: string }) {
             name="last_name"
             defaultValue={state?.values?.last_name}
             autoComplete="family-name"
+            required
             className="sq-field"
           />
         </label>
@@ -44,6 +45,20 @@ export function SignupForm({ next = "/" }: { next?: string }) {
           required
           className="sq-field"
         />
+      </label>
+      <label className="block">
+        <span className="sq-label">Phone</span>
+        <input
+          name="phone"
+          type="tel"
+          inputMode="tel"
+          placeholder="050-123-4567"
+          defaultValue={state?.values?.phone}
+          autoComplete="tel"
+          required
+          className="sq-field"
+        />
+        <span className="sq-muted mt-1 block">Friends find you by this number</span>
       </label>
       <label className="block">
         <span className="sq-label">Password</span>
@@ -61,20 +76,8 @@ export function SignupForm({ next = "/" }: { next?: string }) {
           className="sq-field"
         />
       </label>
-      <label className="block">
-        <span className="sq-label">
-          Phone <span className="font-normal text-muted">(optional)</span>
-        </span>
-        <input
-          name="phone"
-          type="tel"
-          defaultValue={state?.values?.phone}
-          autoComplete="tel"
-          className="sq-field"
-        />
-      </label>
       <FormMessage error={state?.error} />
-      <SubmitButton pendingText="Signing you up…">Sign up</SubmitButton>
+      <SubmitButton pendingText="Creating your account…">Create account</SubmitButton>
     </form>
   );
 }

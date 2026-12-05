@@ -4,7 +4,7 @@ import { SUPABASE_KEY, SUPABASE_URL } from "@/lib/supabase/env";
 
 /** Shown instead of a crash when the deployment is missing its Supabase settings */
 export default function SetupPage() {
-  if (SUPABASE_URL && SUPABASE_KEY) redirect("/");
+  if (SUPABASE_URL && SUPABASE_KEY) redirect("/homepage");
 
   const missing = [
     !SUPABASE_URL && "NEXT_PUBLIC_SUPABASE_URL",

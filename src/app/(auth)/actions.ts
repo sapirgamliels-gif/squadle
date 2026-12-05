@@ -3,14 +3,21 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { normalizePhone } from "@/lib/phone";
 
 /** values: what the person typed, so the form isn't wiped after an error */
 export type AuthState = { error?: string; notice?: string; values?: Record<string, string> } | undefined;
 
+/** Our own database messages (sign-up checks) are already written for people */
+const OWN_MESSAGES = ["There's already an account with this phone number", "Enter a valid phone number"];
+
 /** Friendly versions of common Supabase Auth errors */
 function friendly(message: string): string {
+  const own = OWN_MESSAGES.find((m) => message.includes(m));
+  if (own) return own;
   const m = message.toLowerCase();
-  if (m.includes("invalid login credentials")) return "That email and password don't match";
+  if (m.includes("invalid login credentials")) return "Those details don't match an account";
   if (m.includes("email not confirmed")) return "Check your inbox and confirm your email first";
   if (m.includes("already registered") || m.includes("already been registered"))
     return "There's already an account with this email";
@@ -23,7 +30,7 @@ function friendly(message: string): string {
 /** Only allow redirects inside the app, to avoid an open redirect */
 function safeNext(value: FormDataEntryValue | null): string {
   const next = typeof value === "string" ? value : "";
-  return next.startsWith("/") && !next.startsWith("//") ? next : "/";
+  return next.startsWith("/") && !next.startsWith("//") ? next : "/homepage";
 }
 
 async function siteUrl() {
@@ -34,11 +41,24 @@ async function siteUrl() {
   return `${proto}://${host}`;
 }
 
+/** Log in with a phone number or an email, plus the password */
 export async function signIn(_prev: AuthState, formData: FormData): Promise<AuthState> {
-  const email = String(formData.get("email") ?? "").trim();
+  const login = String(formData.get("login") ?? "").trim();
   const password = String(formData.get("password") ?? "");
-  const values = { email };
-  if (!email || !password) return { error: "Add your email and password", values };
+  const values = { login };
+  if (!login || !password) return { error: "Add your phone or email, and your password", values };
+
+  let email = login;
+  if (!login.includes("@")) {
+    const phone = normalizePhone(login);
+    if (!phone) return { error: "That phone number doesn't look right", values };
+    const admin = createAdminClient();
+    if (!admin) return { error: "Logging in by phone isn't set up yet. Use your email for now", values };
+    const { data } = await admin.rpc("login_email_for_phone", { p_phone: phone });
+    // Same answer as a wrong password, so the form can't be used to check who's signed up
+    if (typeof data !== "string") return { error: "Those details don't match an account", values };
+    email = data;
+  }
 
   const supabase = await createClient();
   const { error } = await supabase.auth.signInWithPassword({ email, password });
@@ -47,34 +67,41 @@ export async function signIn(_prev: AuthState, formData: FormData): Promise<Auth
   redirect(safeNext(formData.get("next")));
 }
 
-export async function signUp(_prev: AuthState, formData: FormData): Promise<AuthState> {
+/** Register: first name, last name, email, phone and password. Email and phone are both unique. */
+export async function register(_prev: AuthState, formData: FormData): Promise<AuthState> {
   const firstName = String(formData.get("first_name") ?? "").trim();
   const lastName = String(formData.get("last_name") ?? "").trim();
-  const email = String(formData.get("email") ?? "").trim();
+  const email = String(formData.get("email") ?? "").trim().toLowerCase();
+  const phoneInput = String(formData.get("phone") ?? "").trim();
   const password = String(formData.get("password") ?? "");
-  const phone = String(formData.get("phone") ?? "").trim();
 
   const next = safeNext(formData.get("next"));
-  const values = { first_name: firstName, last_name: lastName, email, phone };
+  const values = { first_name: firstName, last_name: lastName, email, phone: phoneInput };
   if (!firstName) return { error: "Add your first name", values };
+  if (!lastName) return { error: "Add your last name", values };
   if (!email) return { error: "Add your email", values };
+  const phone = normalizePhone(phoneInput);
+  if (!phone) return { error: "Enter a valid phone number, like 050-123-4567", values };
   if (password.length < 6) return { error: "Your password needs at least 6 characters", values };
   if (password !== String(formData.get("confirm_password") ?? ""))
     return { error: "The passwords don't match", values };
 
   const supabase = await createClient();
+  const { data: taken } = await supabase.rpc("is_phone_registered", { p_phone: phone });
+  if (taken) return { error: "There's already an account with this phone number", values };
+
   const { data, error } = await supabase.auth.signUp({
     email,
     password,
     options: {
       // Saved in raw_user_meta_data; the handle_new_auth_user trigger turns it into a USERS row
-      data: { first_name: firstName, last_name: lastName, phone: phone || null },
+      data: { first_name: firstName, last_name: lastName, phone },
       emailRedirectTo: `${await siteUrl()}/auth/callback?next=${encodeURIComponent(next)}`,
     },
   });
   if (error) return { error: friendly(error.message), values };
 
-  // When email confirmation is off for the project, the session comes back right away
+  // Logged straight in (email confirmation is off for the project)
   if (data.session) redirect(next);
 
   return { notice: `Almost there! We sent a link to ${email}. Tap it to finish signing up.` };
