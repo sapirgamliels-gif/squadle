@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
+import { normalizePhone } from "@/lib/phone";
 
 export type ProfileState = { error?: string; notice?: string; values?: Record<string, string> } | undefined;
 
@@ -17,12 +18,14 @@ export async function updateProfile(_prev: ProfileState, formData: FormData): Pr
   const phone = String(formData.get("phone") ?? "").trim();
   const values = { first_name: firstName, last_name: lastName, phone };
   if (!firstName) return { error: "Add your first name", values };
-  if (phone && !/^[+\d][\d\s-]{6,19}$/.test(phone)) return { error: "That phone number doesn't look right", values };
+  if (!lastName) return { error: "Add your last name", values };
+  const normalized = normalizePhone(phone);
+  if (!normalized) return { error: "Enter a valid phone number, like 050-123-4567", values };
 
-  const update: { first_name: string; last_name: string; phone: string | null; avatar_url?: string | null } = {
+  const update: { first_name: string; last_name: string; phone: string; avatar_url?: string | null } = {
     first_name: firstName,
     last_name: lastName,
-    phone: phone || null,
+    phone: normalized,
   };
 
   const avatar = formData.get("avatar");
@@ -44,7 +47,11 @@ export async function updateProfile(_prev: ProfileState, formData: FormData): Pr
   }
 
   const { error } = await supabase.from("users").update(update).eq("user_id", user.id);
-  if (error) return { error: "That didn't save. Try again", values };
+  if (error)
+    return {
+      error: error.code === "23505" ? "There's already an account with this phone number" : "That didn't save. Try again",
+      values,
+    };
 
   revalidatePath("/", "layout");
   return { notice: "Saved!" };

@@ -4,6 +4,7 @@ import { useActionState, useState } from "react";
 import { updateProfile } from "./actions";
 import { Avatar } from "@/components/avatar";
 import { SubmitButton } from "@/components/submit-button";
+import { formatPhone } from "@/lib/phone";
 import { FormMessage } from "@/components/form-message";
 import type { UserProfile } from "@/lib/types";
 
@@ -69,13 +70,14 @@ export function ProfileForm({ profile }: { profile: UserProfile }) {
         <input type="email" value={profile.email} disabled className="sq-field" />
       </label>
       <label className="block">
-        <span className="sq-label">
-          Phone <span className="font-normal text-muted">(optional)</span>
-        </span>
+        <span className="sq-label">Phone</span>
         <input
           name="phone"
           type="tel"
-          defaultValue={state?.values?.phone ?? profile.phone ?? ""}
+          inputMode="tel"
+          autoComplete="tel"
+          defaultValue={state?.values?.phone ?? formatPhone(profile.phone)}
+          required
           className="sq-field"
         />
       </label>

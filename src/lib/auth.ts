@@ -10,11 +10,8 @@ export const requireUser = cache(async () => {
   const { data, error } = await supabase.auth.getUser();
   if (error || !data.user) redirect("/login");
 
-  const { data: profile } = await supabase
-    .from("users")
-    .select("*")
-    .eq("user_id", data.user.id)
-    .single<UserProfile>();
+  // my_profile() also returns my own email and phone, which others can't read
+  const { data: profile } = await supabase.rpc("my_profile").single<UserProfile>();
   if (!profile) redirect("/login");
 
   return { supabase, user: data.user, profile };

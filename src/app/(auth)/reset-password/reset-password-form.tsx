@@ -12,7 +12,7 @@ export function ResetPasswordForm() {
     return (
       <div className="space-y-4">
         <FormMessage notice={state.notice} />
-        <Link href="/" className="sq-btn sq-btn--primary">
+        <Link href="/homepage" className="sq-btn sq-btn--primary">
           Let&apos;s go
         </Link>
       </div>

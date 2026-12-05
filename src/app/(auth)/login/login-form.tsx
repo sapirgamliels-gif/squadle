@@ -12,12 +12,13 @@ export function LoginForm({ next }: { next: string }) {
     <form action={action} className="space-y-4">
       <input type="hidden" name="next" value={next} />
       <label className="block">
-        <span className="sq-label">Email</span>
+        <span className="sq-label">Phone or email</span>
         <input
-          name="email"
-          type="email"
-          autoComplete="email"
-          defaultValue={state?.values?.email}
+          name="login"
+          autoComplete="username"
+          autoCapitalize="none"
+          spellCheck={false}
+          defaultValue={state?.values?.login}
           required
           className="sq-field"
         />
