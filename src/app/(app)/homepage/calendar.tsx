@@ -100,9 +100,14 @@ export function Calendar(props: CalendarProps) {
         </div>
       </div>
 
-      <button type="button" className="sq-btn sq-btn--primary" onClick={() => setPlanForm({})}>
-        Make a plan
-      </button>
+      <div className="flex gap-2">
+        <button type="button" className="sq-btn sq-btn--primary flex-1" onClick={() => setPlanForm({})}>
+          Make a plan
+        </button>
+        <Link href="/history" className="sq-btn sq-btn--secondary !w-auto shrink-0 !px-5">
+          Memories
+        </Link>
+      </div>
 
       {/* Heatmap filter */}
       <div className="space-y-2">

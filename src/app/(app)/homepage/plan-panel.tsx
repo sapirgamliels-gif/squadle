@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState, useTransition } from "react";
 import { Avatar } from "@/components/avatar";
 import { Overlay } from "@/components/overlay";
@@ -100,6 +101,9 @@ export function PlanPanel({
           </ul>
         </section>
 
+        {/* The album: confirmed participants, from the plan's date (DECISIONS) */}
+        {plan.myStatus === "confirmed" && !cancelled && <AlbumEntry date={plan.plan_date} planId={plan.plan_id} />}
+
         {/* Host only: invites waiting and join requests */}
         {plan.isHost && !cancelled && <HostPending plan={plan} pending={pending} run={run} />}
 
@@ -119,6 +123,29 @@ function Detail({ icon, children }: { icon: string; children: React.ReactNode })
     </p>
   );
 }
+function AlbumEntry({ planId, date }: { planId: number; date: string | null }) {
+  const opened = date !== null && date <= todayIL();
+  return (
+    <section className="sq-card sq-card--soft flex items-center gap-3 !py-3.5">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="shrink-0 text-violet">
+        <path d="M4 7h3l2-3h6l2 3h3a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1zm8 10a4 4 0 1 0 0-8 4 4 0 0 0 0 8z" />
+      </svg>
+      {opened ? (
+        <>
+          <span className="min-w-0 flex-1 font-semibold">Photos and notes from this plan</span>
+          <Link href={`/album/${planId}`} className="sq-btn sq-btn--primary !w-auto !px-5 !py-2.5 !text-[15px]">
+            Album
+          </Link>
+        </>
+      ) : (
+        <span className="text-muted">
+          {date ? `The album opens on ${dayLabel(date)}.` : "The album opens once the plan has a date."}
+        </span>
+      )}
+    </section>
+  );
+}
+
 const Open = ({ children }: { children: React.ReactNode }) => <span className="font-normal text-muted">{children}</span>;
 
 const describe = (s: Suggestion) =>
