@@ -101,22 +101,6 @@ export async function updatePlan(planId: number, details: PlanDetailsInput, audi
   return { ok: true };
 }
 
-/** The host copies a join request's suggestion into the plan (DECISIONS: the host decides; no voting) */
-export async function applySuggestion(
-  planId: number,
-  s: { date: string | null; time: string | null; location: string | null },
-): Promise<PlanResult> {
-  const { supabase } = await requireUser();
-  const update: Record<string, string> = {};
-  if (s.date) update.plan_date = s.date;
-  if (s.time) update.start_time = s.time;
-  if (s.location) update.location = s.location;
-  const { error } = await supabase.from("plans").update(update).eq("plan_id", planId);
-  if (error) return fail(error.message);
-  refresh();
-  return { ok: true };
-}
-
 export async function inviteToPlan(planId: number, groupIds: number[], friendIds: string[]): Promise<PlanResult> {
   const { supabase } = await requireUser();
   const { error } = await supabase.rpc("invite_to_plan", {
@@ -165,19 +149,13 @@ export async function answerRequest(participationId: number, approve: boolean): 
   return { ok: true };
 }
 
-/** Ask to join, optionally suggesting a date, time or place */
-export async function requestToJoin(
-  planId: number,
-  s: { date: string; time: string; location: string },
-): Promise<PlanResult> {
-  if (s.date && s.date < todayIL()) return { ok: false, error: "Suggest a date that hasn't passed" };
-  if (s.location.length > 120) return { ok: false, error: "Keep the place under 120 characters" };
+/** Ask to join, with an optional short message to the host */
+export async function requestToJoin(planId: number, message: string): Promise<PlanResult> {
+  if (message.trim().length > 200) return { ok: false, error: "Keep the message under 200 characters" };
   const { supabase } = await requireUser();
   const { error } = await supabase.rpc("request_to_join", {
     p_plan_id: planId,
-    p_date: s.date || null,
-    p_time: s.time || null,
-    p_location: s.location.trim() || null,
+    p_message: message.trim() || null,
   });
   if (error) return fail(error.message);
   refresh();

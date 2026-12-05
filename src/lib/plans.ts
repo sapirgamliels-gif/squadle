@@ -4,13 +4,12 @@ import type { ParticipationStatus, Person, PlanStatus, Visibility } from "@/lib/
 
 const PERSON = "user_id, first_name, last_name, avatar_url";
 
-export type Suggestion = { date: string | null; time: string | null; location: string | null };
-
 export type PendingPerson = {
   participation_id: number;
   person: Person;
   status: "invited" | "requested";
-  suggestion: Suggestion | null;
+  /** A join request's optional message to the host */
+  message: string | null;
 };
 
 export type PlanDetail = {
@@ -24,8 +23,8 @@ export type PlanDetail = {
   host: Person;
   isHost: boolean;
   myStatus: ParticipationStatus | null;
-  /** My own pending join request's suggestion */
-  mySuggestion: Suggestion | null;
+  /** My own pending join request's message */
+  myMessage: string | null;
   /** Confirmed participants, host first (everyone who can see the plan sees them) */
   confirmed: Person[];
   /** Pending invites and join requests: host only (DECISIONS) */
@@ -36,19 +35,11 @@ export type PlanDetail = {
   audience: { groupIds: number[]; friendIds: string[] } | null;
 };
 
-type SuggestionRow = { suggested_date: string | null; suggested_time: string | null; suggested_location: string | null };
-
 type ParticipantRow = {
   participation_id: number;
   status: ParticipationStatus;
   user: Person;
-  // One suggestion per request (a 1:1 table): PostgREST returns it as an object
-  join_suggestions: SuggestionRow | SuggestionRow[] | null;
-};
-
-const toSuggestion = (value: ParticipantRow["join_suggestions"]): Suggestion | null => {
-  const one = Array.isArray(value) ? value[0] : value;
-  return one ? { date: one.suggested_date, time: one.suggested_time, location: one.suggested_location } : null;
+  join_message: string | null;
 };
 
 /** A plan as I'm allowed to see it, or null (RLS decides) */
@@ -74,8 +65,7 @@ export async function getPlanDetail(supabase: SupabaseClient, planId: number, me
     supabase
       .from("plan_participants")
       .select(
-        `participation_id, status, user:users!plan_participants_user_id_fkey(${PERSON}),
-         join_suggestions(suggested_date, suggested_time, suggested_location)`,
+        `participation_id, status, join_message, user:users!plan_participants_user_id_fkey(${PERSON})`,
       )
       .eq("plan_id", planId)
       .order("created_at")
@@ -102,7 +92,7 @@ export async function getPlanDetail(supabase: SupabaseClient, planId: number, me
     ...plan,
     isHost,
     myStatus: mine?.status ?? null,
-    mySuggestion: mine?.status === "requested" ? toSuggestion(mine.join_suggestions) : null,
+    myMessage: mine?.status === "requested" ? mine.join_message : null,
     confirmed,
     pending: isHost
       ? all
@@ -111,7 +101,7 @@ export async function getPlanDetail(supabase: SupabaseClient, planId: number, me
             participation_id: r.participation_id,
             person: r.user,
             status: r.status as "invited" | "requested",
-            suggestion: r.status === "requested" ? toSuggestion(r.join_suggestions) : null,
+            message: r.status === "requested" ? r.join_message : null,
           }))
       : [],
     awaitingFriends: (waitingRes?.data ?? []).map((w) => w.friendship.person),
