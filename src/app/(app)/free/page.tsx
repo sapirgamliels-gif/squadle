@@ -4,8 +4,8 @@ import { ComingSoon } from "@/components/coming-soon";
 export default function FreePage() {
   return (
     <>
-      <PageHeader title="מי פנוי" subtitle="חלונות פנויים של חברים לקפה" />
-      <ComingSoon stage={6} features="F16–F21" text="פיד החלונות הפתוחים של החברים, ופרסום חלון משלך." />
+      <PageHeader title="Who's free" subtitle="Friends with time for coffee" />
+      <ComingSoon stage={6} features="F16–F21" text="See your friends' free slots, and share one of your own." />
     </>
   );
 }

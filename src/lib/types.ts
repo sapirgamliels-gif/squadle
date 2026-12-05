@@ -1,4 +1,4 @@
-// טיפוסי השורות של בסיס הנתונים (תואם ל-supabase/migrations)
+// Database row types (match supabase/migrations)
 
 export type UserProfile = {
   user_id: string;
@@ -20,14 +20,14 @@ export type Rsvp = "pending" | "going" | "maybe" | "not_going";
 export type DayPart = "morning" | "noon" | "evening";
 export type GroupRole = "admin" | "member";
 
-/** תוויות בעברית לערכי הסטטוסים (סעיף 6 באפיון) */
+/** Display labels for status values (spec section 6) */
 export const LABELS = {
-  friendship: { pending: "ממתינה", accepted: "מאושרת", rejected: "נדחתה" },
-  coordination: { open: "פתוח", closed: "נסגר", cancelled: "בוטל" },
-  slot: { open: "פתוח", taken: "נתפס", cancelled: "בוטל", expired: "פג תוקף" },
-  request: { pending: "ממתינה", approved: "אושרה", rejected: "נדחתה", cancelled: "בוטלה" },
-  meeting: { scheduled: "נקבע", happened: "התקיים", cancelled: "בוטל" },
-  rsvp: { pending: "טרם השיב", going: "מגיע", maybe: "אולי", not_going: "לא מגיע" },
-  dayPart: { morning: "בוקר", noon: "צהריים", evening: "ערב" },
-  role: { admin: "מנהל", member: "חבר" },
+  friendship: { pending: "Pending", accepted: "Friends", rejected: "Declined" },
+  coordination: { open: "Open", closed: "Closed", cancelled: "Cancelled" },
+  slot: { open: "Open", taken: "Taken", cancelled: "Cancelled", expired: "Expired" },
+  request: { pending: "Pending", approved: "Accepted", rejected: "Declined", cancelled: "Cancelled" },
+  meeting: { scheduled: "On", happened: "Happened", cancelled: "Cancelled" },
+  rsvp: { pending: "No reply yet", going: "Going", maybe: "Maybe", not_going: "Can't make it" },
+  dayPart: { morning: "Morning", noon: "Afternoon", evening: "Evening" },
+  role: { admin: "Admin", member: "Member" },
 } as const;

@@ -4,7 +4,14 @@
 כל אחד מסמן מתי הוא פנוי, והאפליקציה מראה מתי הכי הרבה אנשים פנויים.
 
 **טכנולוגיה:** Next.js 16 (App Router) · Supabase (PostgreSQL, Auth, Storage) · Tailwind CSS 4.
-עברית מלאה, מימין לשמאל, מובייל קודם.
+מובייל קודם. **הממשק כולו באנגלית**, לפי הנחיות המותג (החלטה שגוברת על דרישת העברית שבמסמך האפיון). התאריכים בפורמט ישראלי dd/mm/yyyy.
+
+## מותג
+לפי Squadle Brand Guidelines v1:
+- `public/squadle-logo.svg`: הלוגו, תמיד על רקע Navy. `public/squadle-app-icon.svg` ו-`src/app/icon.svg`: אייקון האפליקציה.
+- `src/app/globals.css`: טוקני העיצוב (`--sq-*`) והמחלקות `sq-btn`, `sq-card`, `sq-tag`, `sq-field`, `sq-title`.
+- `src/lib/brand.ts`: הצבעים לשימוש בקוד, ו-`friendColor(index)` לצבע הקבוע של כל חבר.
+- גופנים: Bagel Fat One לכותרות מסך בלבד, ו-Figtree לכל השאר.
 
 ## מצב הבנייה (סעיף 8 באפיון)
 
@@ -30,12 +37,12 @@ supabase/migrations/
 supabase/tests/      בדיקות לכללים ול-RLS
 src/proxy.ts         מרענן את הסשן ומפנה אורחים למסך ההתחברות
 src/app/(auth)/      התחברות והרשמה
-src/app/(app)/       המסכים של משתמש מחובר: בית · מי פנוי · קבוצות · היסטוריה · פרופיל
+src/app/(app)/       המסכים של משתמש מחובר: Home · Who's free · Groups · History · Profile
 ```
 
 ### החלטות ששונו או נוספו ביחס ל-DSD
 - `USERS.user_id` הוא `uuid` ולא `int`, כי הוא חייב להיות זהה למזהה של `auth.users` ב-Supabase. שאר המפתחות הם `bigint identity`.
-- ערכי הסטטוסים נשמרים באנגלית (`pending`, `accepted`…) עם CHECK, ומתורגמים לעברית בממשק (`src/lib/types.ts`).
+- ערכי הסטטוסים נשמרים כקודים (`pending`, `accepted`…) עם CHECK, והתוויות שמוצגות בממשק נמצאות ב-`src/lib/types.ts`.
 - "התקיים" של מפגש מחושב מהתאריך (`meeting_has_happened`), כך שלא צריך משימה מתוזמנת.
 - אישור בקשה לחלון (`approved`) אפשרי רק דרך פונקציה אטומית שתיבנה בשלב 6. עדכון ישיר נחסם.
 - מפגש חייב לפחות 2 משתתפים. זה נבדק בסוף הטרנזקציה, ולכן מפגש נוצר יחד עם המשתתפים שלו.

@@ -4,8 +4,8 @@ import { ComingSoon } from "@/components/coming-soon";
 export default function HistoryPage() {
   return (
     <>
-      <PageHeader title="היסטוריה" subtitle="כל המפגשים שהתקיימו" />
-      <ComingSoon stage={7} features="F26–F28" text="ציר זמן של מפגשים עם תמונות, לפי קבוצה או לפי חבר." />
+      <PageHeader title="History" subtitle="Every time you got together" />
+      <ComingSoon stage={7} features="F26–F28" text="A timeline of your meetups with photos, by group or by friend." />
     </>
   );
 }

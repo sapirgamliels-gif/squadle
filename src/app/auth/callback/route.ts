@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 
-/** חזרה מקישור אימות במייל או מ-Google: מחליפים את הקוד בסשן. */
+/** Back from an email link or Google: swap the code for a session */
 export async function GET(request: NextRequest) {
   const { searchParams, origin } = request.nextUrl;
   const code = searchParams.get("code");

@@ -17,7 +17,7 @@ export async function createClient() {
             cookieStore.set(name, value, options),
           );
         } catch {
-          // נקרא מתוך Server Component — ה-proxy כבר מרענן את הסשן
+          // Called from a Server Component; the proxy already refreshes the session
         }
       },
     },

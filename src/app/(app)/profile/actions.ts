@@ -8,7 +8,7 @@ export type ProfileState = { error?: string; notice?: string; values?: Record<st
 const MAX_AVATAR_BYTES = 10 * 1024 * 1024;
 const ALLOWED = ["image/jpeg", "image/png", "image/webp", "image/gif", "image/heic"];
 
-/** עריכת פרופיל (F2): שם פרטי, שם משפחה, טלפון ותמונת פרופיל */
+/** Edit profile (F2): first name, last name, phone and photo */
 export async function updateProfile(_prev: ProfileState, formData: FormData): Promise<ProfileState> {
   const { supabase, user } = await requireUser();
 
@@ -16,8 +16,8 @@ export async function updateProfile(_prev: ProfileState, formData: FormData): Pr
   const lastName = String(formData.get("last_name") ?? "").trim();
   const phone = String(formData.get("phone") ?? "").trim();
   const values = { first_name: firstName, last_name: lastName, phone };
-  if (!firstName) return { error: "צריך למלא שם פרטי", values };
-  if (phone && !/^[+\d][\d\s-]{6,19}$/.test(phone)) return { error: "מספר הטלפון לא תקין", values };
+  if (!firstName) return { error: "Add your first name", values };
+  if (phone && !/^[+\d][\d\s-]{6,19}$/.test(phone)) return { error: "That phone number doesn't look right", values };
 
   const update: { first_name: string; last_name: string; phone: string | null; avatar_url?: string | null } = {
     first_name: firstName,
@@ -27,16 +27,16 @@ export async function updateProfile(_prev: ProfileState, formData: FormData): Pr
 
   const avatar = formData.get("avatar");
   if (avatar instanceof File && avatar.size > 0) {
-    if (avatar.size > MAX_AVATAR_BYTES) return { error: "התמונה גדולה מ-10MB", values };
-    if (!ALLOWED.includes(avatar.type)) return { error: "אפשר להעלות רק קובץ תמונה", values };
+    if (avatar.size > MAX_AVATAR_BYTES) return { error: "That photo is over 10MB", values };
+    if (!ALLOWED.includes(avatar.type)) return { error: "That file isn't a photo", values };
 
     const ext = avatar.name.split(".").pop()?.toLowerCase() || "jpg";
-    // התיקייה הראשונה בנתיב היא user_id — כך מדיניות האחסון מתירה כתיבה רק לבעלים
+    // The first folder in the path is the user id, so storage policies only let the owner write here
     const path = `${user.id}/${Date.now()}.${ext}`;
     const { error: uploadError } = await supabase.storage
       .from("avatars")
       .upload(path, avatar, { contentType: avatar.type, upsert: false });
-    if (uploadError) return { error: "העלאת התמונה נכשלה", values };
+    if (uploadError) return { error: "The photo didn't upload. Try again", values };
 
     update.avatar_url = supabase.storage.from("avatars").getPublicUrl(path).data.publicUrl;
   } else if (formData.get("remove_avatar") === "on") {
@@ -44,8 +44,8 @@ export async function updateProfile(_prev: ProfileState, formData: FormData): Pr
   }
 
   const { error } = await supabase.from("users").update(update).eq("user_id", user.id);
-  if (error) return { error: "השמירה נכשלה. נסו שוב", values };
+  if (error) return { error: "That didn't save. Try again", values };
 
   revalidatePath("/", "layout");
-  return { notice: "הפרופיל נשמר" };
+  return { notice: "Saved!" };
 }

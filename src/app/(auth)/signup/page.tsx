@@ -4,14 +4,14 @@ import { SignupForm } from "./signup-form";
 
 export default function SignupPage() {
   return (
-    <div className="card space-y-5 p-6">
-      <h2 className="text-xl font-bold">הרשמה</h2>
+    <div className="sq-card space-y-5 p-6">
+      <h1 className="sq-section">Join the squad</h1>
       <SignupForm />
       <GoogleButton />
-      <p className="text-center text-sm text-muted">
-        כבר יש לך חשבון?{" "}
-        <Link href="/login" className="font-semibold text-brand hover:underline">
-          להתחברות
+      <p className="text-center text-[15px]">
+        Already in?{" "}
+        <Link href="/login" className="font-bold text-blue hover:underline">
+          Log in
         </Link>
       </p>
     </div>

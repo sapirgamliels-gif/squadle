@@ -4,7 +4,7 @@ import { SUPABASE_KEY, SUPABASE_URL, isSupabaseConfigured } from "./env";
 
 const PUBLIC_PATHS = ["/login", "/signup", "/auth"];
 
-/** מרענן את טוקן הסשן בכל בקשה, ומפנה אורחים למסך ההתחברות. */
+/** Refreshes the session token on every request and sends guests to the login screen */
 export async function updateSession(request: NextRequest) {
   let response = NextResponse.next({ request });
   if (!isSupabaseConfigured) return response;
@@ -24,7 +24,7 @@ export async function updateSession(request: NextRequest) {
     },
   });
 
-  // חשוב: אין קוד בין יצירת הלקוח לקריאה הזו
+  // Important: no code between creating the client and this call
   const { data } = await supabase.auth.getClaims();
   const isLoggedIn = Boolean(data?.claims);
   const path = request.nextUrl.pathname;

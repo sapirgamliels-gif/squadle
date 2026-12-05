@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import type { UserProfile } from "@/lib/types";
 
-/** המשתמש המחובר והפרופיל שלו. מפנה למסך התחברות אם אין סשן. */
+/** The signed-in user and their profile. Redirects to login when there is no session */
 export const requireUser = cache(async () => {
   const supabase = await createClient();
   const { data, error } = await supabase.auth.getUser();

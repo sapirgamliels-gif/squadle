@@ -1,9 +1,9 @@
-/** מסך שעוד לא נבנה — מציין באיזה שלב בסדר הבנייה (סעיף 8) הוא מגיע */
+/** A screen that isn't built yet: shows which build stage (spec section 8) brings it */
 export function ComingSoon({ stage, features, text }: { stage: number; features: string; text: string }) {
   return (
-    <div className="card flex flex-col items-center gap-2 py-10 text-center">
-      <span className="rounded-full bg-brand-soft px-3 py-1 text-xs font-semibold text-brand-strong">
-        שלב {stage} · {features}
+    <div className="sq-card flex flex-col items-center gap-3 py-8 text-center">
+      <span className="sq-tag sq-tag--soft">
+        Stage {stage} · {features}
       </span>
       <p className="max-w-xs text-muted">{text}</p>
     </div>

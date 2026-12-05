@@ -1,26 +1,33 @@
 import type { Metadata, Viewport } from "next";
-import { Heebo } from "next/font/google";
+import { Bagel_Fat_One, Figtree } from "next/font/google";
 import "./globals.css";
 
-const heebo = Heebo({
-  variable: "--font-heebo",
-  subsets: ["hebrew", "latin"],
+const figtree = Figtree({
+  variable: "--font-figtree",
+  subsets: ["latin"],
+  weight: ["400", "600", "700"],
+});
+
+const bagel = Bagel_Fat_One({
+  variable: "--font-bagel",
+  subsets: ["latin"],
+  weight: "400",
 });
 
 export const metadata: Metadata = {
-  title: "Squadle — תיאום מפגשים בין חברים",
-  description: "מתאמים מפגשים בלי שרשור וואטסאפ: כל אחד מסמן מתי הוא פנוי, והאפליקציה מראה מתי הכי הרבה פנויים.",
+  title: "Squadle",
+  description: "Share your schedule with the squad.",
 };
 
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#f26b4f",
+  themeColor: "#1D2B53",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="he" dir="rtl" className={`${heebo.variable} h-full antialiased`}>
+    <html lang="en" className={`${figtree.variable} ${bagel.variable} h-full antialiased`}>
       <body className="min-h-full">{children}</body>
     </html>
   );

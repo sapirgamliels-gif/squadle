@@ -6,19 +6,19 @@ import { LoginForm } from "./login-form";
 export default async function LoginPage({ searchParams }: PageProps<"/login">) {
   const params = await searchParams;
   const next = typeof params.next === "string" ? params.next : "/";
-  const authError = params.error === "auth" ? "קישור ההתחברות לא תקין או שפג תוקפו" : undefined;
+  const authError = params.error === "auth" ? "That link didn't work or has expired. Log in again" : undefined;
 
   return (
-    <div className="card space-y-5 p-6">
-      <h2 className="text-xl font-bold">התחברות</h2>
+    <div className="sq-card space-y-5 p-6">
+      <h1 className="sq-section">Welcome back</h1>
       <FormMessage error={authError} />
       <LoginForm next={next} />
       <Divider />
       <GoogleButton next={next} />
-      <p className="text-center text-sm text-muted">
-        עוד אין לך חשבון?{" "}
-        <Link href="/signup" className="font-semibold text-brand hover:underline">
-          להרשמה
+      <p className="text-center text-[15px]">
+        New here?{" "}
+        <Link href="/signup" className="font-bold text-blue hover:underline">
+          Join the squad
         </Link>
       </p>
     </div>
@@ -27,10 +27,10 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
 
 function Divider() {
   return (
-    <div className="flex items-center gap-3 text-xs text-muted">
-      <span className="h-px flex-1 bg-border" />
-      או
-      <span className="h-px flex-1 bg-border" />
+    <div className="sq-muted flex items-center gap-3">
+      <span className="h-px flex-1 bg-lavender" />
+      or
+      <span className="h-px flex-1 bg-lavender" />
     </div>
   );
 }

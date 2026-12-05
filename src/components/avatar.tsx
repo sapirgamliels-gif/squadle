@@ -1,11 +1,14 @@
-import { initials } from "@/lib/format";
+import { colorForId, type FriendColor } from "@/lib/brand";
 
+/** Friend avatar: a photo, or a circle in the friend's color with the first letter of their name */
 export function Avatar({
   user,
   size = 40,
+  color,
 }: {
-  user: { first_name: string; last_name: string; avatar_url: string | null };
+  user: { user_id: string; first_name: string; avatar_url: string | null };
   size?: number;
+  color?: FriendColor;
 }) {
   if (user.avatar_url) {
     return (
@@ -20,13 +23,14 @@ export function Avatar({
       />
     );
   }
+  const c = color ?? colorForId(user.user_id);
   return (
     <span
       aria-hidden="true"
-      className="inline-flex shrink-0 items-center justify-center rounded-full bg-brand-soft font-bold text-brand-strong"
-      style={{ width: size, height: size, fontSize: size * 0.38 }}
+      className="inline-flex shrink-0 items-center justify-center rounded-full font-bold"
+      style={{ width: size, height: size, fontSize: size * 0.42, background: c.bg, color: c.text }}
     >
-      {initials(user)}
+      {(user.first_name.trim()[0] ?? "?").toUpperCase()}
     </span>
   );
 }

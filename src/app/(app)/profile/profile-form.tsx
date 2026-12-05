@@ -19,8 +19,8 @@ export function ProfileForm({ profile }: { profile: UserProfile }) {
       <div className="flex items-center gap-4">
         <Avatar user={shown} size={72} />
         <div className="flex flex-col items-start gap-1">
-          <label className="cursor-pointer text-sm font-semibold text-brand hover:underline">
-            החלפת תמונה
+          <label className="cursor-pointer font-bold text-blue hover:underline">
+            Change photo
             <input
               type="file"
               name="avatar"
@@ -36,13 +36,13 @@ export function ProfileForm({ profile }: { profile: UserProfile }) {
           {(profile.avatar_url || preview) && !removed && (
             <button
               type="button"
-              className="text-sm text-muted hover:underline"
+              className="sq-muted cursor-pointer hover:underline"
               onClick={() => {
                 setPreview(null);
                 setRemoved(true);
               }}
             >
-              הסרת תמונה
+              Remove photo
             </button>
           )}
           <input type="hidden" name="remove_avatar" value={removed ? "on" : ""} />
@@ -51,27 +51,37 @@ export function ProfileForm({ profile }: { profile: UserProfile }) {
 
       <div className="grid grid-cols-2 gap-3">
         <label className="block">
-          <span className="mb-1 block text-sm font-medium">שם פרטי</span>
-          <input name="first_name" defaultValue={state?.values?.first_name ?? profile.first_name} required className="field" />
+          <span className="sq-label">First name</span>
+          <input
+            name="first_name"
+            defaultValue={state?.values?.first_name ?? profile.first_name}
+            required
+            className="sq-field"
+          />
         </label>
         <label className="block">
-          <span className="mb-1 block text-sm font-medium">שם משפחה</span>
-          <input name="last_name" defaultValue={state?.values?.last_name ?? profile.last_name} className="field" />
+          <span className="sq-label">Last name</span>
+          <input name="last_name" defaultValue={state?.values?.last_name ?? profile.last_name} className="sq-field" />
         </label>
       </div>
       <label className="block">
-        <span className="mb-1 block text-sm font-medium">אימייל</span>
-        <input type="email" value={profile.email} disabled className="field bg-background text-muted" />
+        <span className="sq-label">Email</span>
+        <input type="email" value={profile.email} disabled className="sq-field" />
       </label>
       <label className="block">
-        <span className="mb-1 block text-sm font-medium">
-          טלפון <span className="font-normal text-muted">(לא חובה)</span>
+        <span className="sq-label">
+          Phone <span className="font-normal text-muted">(optional)</span>
         </span>
-        <input name="phone" type="tel" defaultValue={state?.values?.phone ?? profile.phone ?? ""} className="field" />
+        <input
+          name="phone"
+          type="tel"
+          defaultValue={state?.values?.phone ?? profile.phone ?? ""}
+          className="sq-field"
+        />
       </label>
 
       <FormMessage error={state?.error} notice={state?.notice} />
-      <SubmitButton pendingText="שומרים…">שמירה</SubmitButton>
+      <SubmitButton pendingText="Saving…">Save</SubmitButton>
     </form>
   );
 }

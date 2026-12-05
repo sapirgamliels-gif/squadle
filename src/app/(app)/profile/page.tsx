@@ -10,13 +10,13 @@ export default async function ProfilePage() {
 
   return (
     <>
-      <PageHeader title="פרופיל" subtitle={`ב-Squadle מאז ${formatDate(profile.created_at)}`} />
-      <div className="card p-5">
+      <PageHeader title="Profile" subtitle={`In the squad since ${formatDate(profile.created_at)}`} />
+      <div className="sq-card">
         <ProfileForm profile={profile} />
       </div>
       <form action={signOut} className="mt-4">
-        <SubmitButton className="btn-secondary" pendingText="מתנתקים…">
-          התנתקות
+        <SubmitButton variant="ghost" pendingText="Logging out…">
+          Log out
         </SubmitButton>
       </form>
     </>

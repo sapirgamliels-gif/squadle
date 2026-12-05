@@ -142,7 +142,7 @@ create or replace function public.guard_user_update()
 returns trigger language plpgsql as $$
 begin
   if new.user_id <> old.user_id or (new.email <> old.email and auth.uid() is not null) then
-    raise exception 'אי אפשר לשנות מזהה או אימייל דרך הפרופיל';
+    raise exception 'You can''t change your id or email from your profile';
   end if;
   return new;
 end;
@@ -160,7 +160,7 @@ create or replace function public.guard_friendship_update()
 returns trigger language plpgsql as $$
 begin
   if new.requester_id <> old.requester_id or new.addressee_id <> old.addressee_id then
-    raise exception 'אי אפשר לשנות את הצדדים של חברות';
+    raise exception 'You can''t change who is in a friendship';
   end if;
   if new.status is distinct from old.status then
     if auth.uid() = old.addressee_id and old.status = 'pending' and new.status in ('accepted', 'rejected') then
@@ -169,7 +169,7 @@ begin
       new.created_at := now();
       new.responded_at := null;
     elsif auth.uid() is not null then
-      raise exception 'מעבר סטטוס לא חוקי בחברות';
+      raise exception 'That friendship change isn''t allowed';
     end if;
   end if;
   return new;
@@ -216,7 +216,7 @@ begin
                  where group_id = old.group_id and role = 'admin' and user_id <> old.user_id)
      and exists (select 1 from group_members
                  where group_id = old.group_id and user_id <> old.user_id) then
-    raise exception 'מנהל אחרון לא יכול לעזוב בלי למנות מחליף';
+    raise exception 'The last admin can''t leave without making someone else admin';
   end if;
   return coalesce(new, old);
 end;
@@ -253,25 +253,25 @@ returns trigger language plpgsql security definer set search_path = public as $$
 begin
   if tg_op = 'INSERT' then
     if new.range_start < today_il() then
-      raise exception 'טווח התיאום לא יכול להתחיל בעבר';
+      raise exception 'A plan can''t start in the past';
     end if;
     if new.respond_by is not null and new.respond_by > new.range_end then
-      raise exception 'תאריך היעד לסימון חייב להיות עד סוף הטווח';
+      raise exception 'The reply-by date must be within the date range';
     end if;
   else
     if new.group_id <> old.group_id or new.created_by <> old.created_by then
-      raise exception 'אי אפשר להעביר תיאום לקבוצה או למארגן אחר';
+      raise exception 'You can''t move a plan to another group or organizer';
     end if;
     if old.status <> 'open' and new.status = 'open' then
-      raise exception 'תיאום סגור לא נפתח מחדש';
+      raise exception 'A closed plan can''t be reopened';
     end if;
   end if;
   if new.meeting_id is not null and new.meeting_id is distinct from old.meeting_id then
     if not exists (select 1 from meetings where meeting_id = new.meeting_id and group_id = new.group_id) then
-      raise exception 'מפגש שנוצר מתיאום חייב להיות של אותה קבוצה';
+      raise exception 'A meetup from a plan must belong to the same group';
     end if;
     if exists (select 1 from slot_requests where meeting_id = new.meeting_id) then
-      raise exception 'מפגש נוצר ממקור אחד לכל היותר';
+      raise exception 'A meetup can come from one source only';
     end if;
   end if;
   return new;
@@ -294,18 +294,18 @@ begin
       return old;
     end if;
     if c.status <> 'open' then
-      raise exception 'בתיאום סגור אי אפשר לשנות סימונים';
+      raise exception 'This plan is closed, so times can''t change';
     end if;
     return old;
   end if;
   if c.status <> 'open' then
-    raise exception 'בתיאום סגור אי אפשר לשנות סימונים';
+    raise exception 'This plan is closed, so times can''t change';
   end if;
   if not is_group_member(c.group_id, new.user_id) then
-    raise exception 'רק חבר בקבוצה מסמן זמינות';
+    raise exception 'Only group members can mark times';
   end if;
   if new.slot_date < c.range_start or new.slot_date > c.range_end then
-    raise exception 'התאריך מחוץ לטווח התיאום';
+    raise exception 'That date is outside the plan''s range';
   end if;
   return new;
 end;
@@ -322,12 +322,12 @@ create or replace function public.guard_open_slot()
 returns trigger language plpgsql security definer set search_path = public as $$
 begin
   if tg_op = 'UPDATE' and new.owner_id <> old.owner_id then
-    raise exception 'אי אפשר להעביר חלון למשתמש אחר';
+    raise exception 'You can''t move a free slot to someone else';
   end if;
   if new.status = 'open' then
     if tg_op = 'INSERT' or new.slot_date <> old.slot_date or new.start_time <> old.start_time then
       if (new.slot_date + new.start_time) < (now() at time zone 'Asia/Jerusalem') then
-        raise exception 'אי אפשר לפרסם חלון בעבר';
+        raise exception 'A free slot can''t be in the past';
       end if;
     end if;
     if exists (select 1 from open_slots o
@@ -337,7 +337,7 @@ begin
                  and o.slot_date = new.slot_date
                  and o.start_time < new.end_time
                  and new.start_time < o.end_time) then
-      raise exception 'החלון חופף לחלון פתוח אחר שלך';
+      raise exception 'This overlaps another free slot of yours';
     end if;
   end if;
   return new;
@@ -378,19 +378,19 @@ begin
   select owner_id into v_owner from open_slots where slot_id = new.slot_id;
   if tg_op = 'INSERT' then
     if new.requester_id = v_owner then
-      raise exception 'אי אפשר לבקש חלון של עצמך';
+      raise exception 'You can''t request your own free slot';
     end if;
     if not v_internal and not can_see_slot(new.slot_id, new.requester_id) then
-      raise exception 'החלון לא פתוח או לא גלוי לך';
+      raise exception 'This free slot isn''t open or isn''t shared with you';
     end if;
     if new.status <> 'pending' and not v_internal then
-      raise exception 'בקשה חדשה נפתחת כממתינה';
+      raise exception 'A new request starts as pending';
     end if;
     return new;
   end if;
 
   if new.slot_id <> old.slot_id or new.requester_id <> old.requester_id then
-    raise exception 'אי אפשר להעביר בקשה';
+    raise exception 'You can''t move a request';
   end if;
   if v_internal or auth.uid() is null or new.status = old.status then
     return new;
@@ -407,7 +407,7 @@ begin
   if auth.uid() = v_owner and old.status = 'pending' and new.status = 'rejected' then
     return new;
   end if;
-  raise exception 'מעבר סטטוס לא חוקי בבקשה';
+  raise exception 'That request change isn''t allowed';
 end;
 $$;
 
@@ -421,10 +421,10 @@ returns trigger language plpgsql security definer set search_path = public as $$
 begin
   if new.meeting_id is not null and new.meeting_id is distinct from old.meeting_id then
     if not exists (select 1 from meetings where meeting_id = new.meeting_id and group_id is null) then
-      raise exception 'מפגש שנוצר מבקשה לחלון הוא מפגש אישי';
+      raise exception 'A meetup from a free slot is a personal meetup';
     end if;
     if exists (select 1 from coordinations where meeting_id = new.meeting_id) then
-      raise exception 'מפגש נוצר ממקור אחד לכל היותר';
+      raise exception 'A meetup can come from one source only';
     end if;
   end if;
   return new;
@@ -447,7 +447,7 @@ begin
     return null;   -- המפגש נמחק
   end if;
   if (select count(*) from meeting_participants where meeting_id = v_id) < 2 then
-    raise exception 'במפגש חייבים להיות לפחות 2 משתתפים';
+    raise exception 'A meetup needs at least 2 people';
   end if;
   return null;
 end;
@@ -483,7 +483,7 @@ create or replace function public.guard_participant_update()
 returns trigger language plpgsql as $$
 begin
   if new.meeting_id <> old.meeting_id or new.user_id <> old.user_id then
-    raise exception 'אי אפשר להעביר משתתף';
+    raise exception 'You can''t move a participant';
   end if;
   return new;
 end;
@@ -501,10 +501,10 @@ returns trigger language plpgsql security definer set search_path = public as $$
 begin
   if not exists (select 1 from meeting_participants
                  where meeting_id = new.meeting_id and user_id = new.uploaded_by) then
-    raise exception 'רק משתתף במפגש מעלה תמונות';
+    raise exception 'Only people at the meetup can add photos';
   end if;
   if not meeting_has_happened(new.meeting_id) then
-    raise exception 'אפשר להעלות תמונות רק למפגש שהתקיים';
+    raise exception 'Photos can be added only after the meetup happened';
   end if;
   return new;
 end;

@@ -11,41 +11,58 @@ export function SignupForm() {
   if (state?.notice) return <FormMessage notice={state.notice} />;
 
   return (
-    <form action={action} className="space-y-3">
+    <form action={action} className="space-y-4">
       <div className="grid grid-cols-2 gap-3">
         <label className="block">
-          <span className="mb-1 block text-sm font-medium">שם פרטי</span>
-          <input name="first_name" defaultValue={state?.values?.first_name} autoComplete="given-name" required className="field" />
+          <span className="sq-label">First name</span>
+          <input
+            name="first_name"
+            defaultValue={state?.values?.first_name}
+            autoComplete="given-name"
+            required
+            className="sq-field"
+          />
         </label>
         <label className="block">
-          <span className="mb-1 block text-sm font-medium">שם משפחה</span>
-          <input name="last_name" defaultValue={state?.values?.last_name} autoComplete="family-name" className="field" />
+          <span className="sq-label">Last name</span>
+          <input
+            name="last_name"
+            defaultValue={state?.values?.last_name}
+            autoComplete="family-name"
+            className="sq-field"
+          />
         </label>
       </div>
       <label className="block">
-        <span className="mb-1 block text-sm font-medium">אימייל</span>
-        <input name="email" defaultValue={state?.values?.email} type="email" autoComplete="email" required className="field" />
-      </label>
-      <label className="block">
-        <span className="mb-1 block text-sm font-medium">סיסמה</span>
+        <span className="sq-label">Email</span>
         <input
-          name="password"
-          type="password"
-          autoComplete="new-password"
-          minLength={6}
+          name="email"
+          type="email"
+          defaultValue={state?.values?.email}
+          autoComplete="email"
           required
-          className="field"
+          className="sq-field"
         />
-        <span className="mt-1 block text-xs text-muted">לפחות 6 תווים</span>
       </label>
       <label className="block">
-        <span className="mb-1 block text-sm font-medium">
-          טלפון <span className="font-normal text-muted">(לא חובה)</span>
+        <span className="sq-label">Password</span>
+        <input name="password" type="password" autoComplete="new-password" minLength={6} required className="sq-field" />
+        <span className="sq-muted mt-1 block">At least 6 characters</span>
+      </label>
+      <label className="block">
+        <span className="sq-label">
+          Phone <span className="font-normal text-muted">(optional)</span>
         </span>
-        <input name="phone" defaultValue={state?.values?.phone} type="tel" autoComplete="tel" className="field" />
+        <input
+          name="phone"
+          type="tel"
+          defaultValue={state?.values?.phone}
+          autoComplete="tel"
+          className="sq-field"
+        />
       </label>
       <FormMessage error={state?.error} />
-      <SubmitButton pendingText="נרשמים…">הרשמה</SubmitButton>
+      <SubmitButton pendingText="Signing you up…">Sign up</SubmitButton>
     </form>
   );
 }
