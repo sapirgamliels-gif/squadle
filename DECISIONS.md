@@ -35,6 +35,8 @@ These decisions override SPEC.md wherever the two differ.
 - Friends are searched by phone number.
 - Add a friend while inviting: when inviting people to a plan (at creation or later), the host can search by phone and invite someone who isn't a friend yet. A friend request goes out with the plan invite waiting on it. Once they accept the friendship, the invite is sent (if the plan is still active). Until then they don't see the plan. If they decline, the waiting invite is dropped. The host sees them under "Waiting on your friend request".
 - Invite someone who isn't on Squadle yet: if the phone number isn't registered, an "Invite to Squadle" button opens the phone's share sheet (WhatsApp, SMS, etc.) with a personal join link. Squadle never sends SMS itself. Whoever registers through the link automatically gets a friend request from the inviter, and if the invite came from a plan, the plan invite too (waiting on the friendship, as above). Invitations are stored in their own table.
+  - The automatic friend request goes out only if they register with the phone number that was invited (so a forwarded link doesn't make a stranger your friend). Otherwise it's an ordinary sign-up.
+  - One personal link per person invited; it works for 30 days and is used once.
 - When a friendship ends, the two people are removed from each other's private groups and visibility lists, and pending invites/requests between them are cancelled. Plans they already joined stay as they are.
 
 ## Activities (plans)
@@ -50,25 +52,30 @@ These decisions override SPEC.md wherever the two differ.
 - The album of an activity is visible only to its confirmed participants.
 - A plan opens as an overlay on top of the calendar: a bottom sheet on mobile, a centered modal with a dimmed page behind it on desktop. It has its own URL (e.g. /homepage?plan=ID) so it can be shared by link.
 - A cancelled plan is shown to its participants as cancelled (greyed out). It doesn't appear in history or albums.
-- ~~When requesting to join, a friend can suggest a date, time or location.~~ Replaced by "Find a time" and location suggestions below (the JOIN_SUGGESTIONS table is removed). A join request is now just a request.
+- ~~When requesting to join, a friend can suggest a date, time or location.~~ Replaced by "Find a time" and location suggestions below (the JOIN_SUGGESTIONS table is removed). A join request can carry an optional short message to the host (up to 200 characters).
 - Only the host can invite people.
-- Anyone who can see a plan can see its confirmed participants. Pending invites and join requests are visible only to the host.
+- Anyone who can see a plan can see its confirmed participants. Everyone in a plan (host, invitees, participants) sees all its invitees and participants, including pending invites. (Replaces "pending invites are visible only to the host".) Join requests are visible only to the host.
 - When the host changes the date, time or location, participants are notified.
 - Someone who left a plan or was declined can request to join again, with only one pending request at a time.
 - A plan's album (photos and notes) opens on the plan's date: content can be added only from that date onward. A plan without a date has no album yet.
 
 ## Finding a time for a plan (when it has no date yet)
 - Happens after the plan is created. A plan without a date shows a "Find a time" section.
-- Everyone in the plan (the host, invitees and confirmed participants) can mark the dates and time windows they're free for this plan, and change their marks until the host decides.
+- Everyone in the plan (the host, invitees and confirmed participants) can mark the dates and time windows they're free for this plan, and change their marks until the host decides. "All day" is a quick choice besides a time window.
+- Dates must be today or later. This is enforced when a mark is added (insert logic / RLS), not by a CHECK constraint on the current date.
 - My free time slots on the calendar are offered as suggested marks, which I confirm.
 - The plan shows the overlap: for each date and time, how many people are free and who, with the best options at the top. It also shows who hasn't marked yet. The overlap is computed, not stored.
-- The host picks the final date and time with one tap: the plan gets that date, marking closes, and everyone in the plan is notified.
+- Everyone's marks are shown as a calendar/timeline view inside the plan (not just a list), with the overlap highlighted. Everyone in the plan sees it update live.
+- The host picks the final date and time with one tap on a window, and chooses the exact start time within that window: the plan gets that date and time, marking closes, and everyone in the plan is notified.
+- Only the host is notified when someone marks their availability (once per person). The others see the marks live inside the plan.
 - The host can still set the date directly at any time, without waiting for marks. Marking is open only while the plan has no date.
 
 ## Location suggestions (when a plan has no location yet)
 - Anyone in the plan (host, invitees, participants) can suggest a location. Suggestions appear as a list inside the plan, with who suggested each one.
 - The host picks one with one tap: it becomes the plan's location, and everyone in the plan is notified.
-- The host can also set the location directly at any time. No voting in the MVP.
+- The host can also set the location directly at any time.
+- Or the host taps "Send a poll" to let the people in the plan choose from the suggestions (at least 2). Each person votes once and can change their vote while the poll is open. Everyone sees the vote counts. The host closes the poll by picking the final location (usually the top one).
+- Everyone in the plan is notified when a poll opens and when the location is set. Only the host is notified of new suggestions.
 
 ## Free time
 - A user's free time slots can't overlap each other.
@@ -102,3 +109,7 @@ Design the database as a relational model normalized to 3NF:
 - SPEC.md section 3.4 (Shared Albums & Activity History) is the last section of the spec.
 - The database is rebuilt from scratch for the new design (the cloud database holds test data only).
 - The DSD in docs/DSD.md is approved.
+
+## Later (not now)
+- At the end of the project: a cool animated page that shows the full ERD/DSD of the app.
+  To prepare for it, docs/DSD.md is kept up to date with every database change, and so is a machine-readable version of the schema, docs/schema.json (tables, columns, primary and foreign keys, relationships with cardinality). docs/schema.json is generated from the migrations by supabase/schema-json.sh, so the page can be generated from it.
