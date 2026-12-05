@@ -29,7 +29,7 @@ const fail = (message: string | undefined, fallback = "That didn't go through. T
   ok: false,
   error: KNOWN.find((k) => message?.includes(k)) ?? fallback,
 });
-const refresh = () => revalidatePath("/homepage");
+const refresh = () => revalidatePath("/", "layout");
 
 export type PlanDetailsInput = { title: string; date: string; time: string; location: string };
 export type PlanAudienceInput = { visibility: Visibility; groupIds: number[]; friendIds: string[] };
