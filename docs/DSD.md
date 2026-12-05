@@ -249,7 +249,7 @@ Rules: a CHECK ties each type to the right reference (friend types → friendshi
 - FRIENDSHIPS: only the two people involved.
 - FRIEND_GROUPS, FRIEND_GROUP_MEMBERS: only the owner. Members can't see that they're on a list.
 - FREE_SLOTS and their visibility tables: the owner, plus viewers allowed by the visibility rule (viewers see the slot, not the audience list).
-- PLANS: the host, participants, and anyone allowed by the visibility rule. Visibility tables: host only.
+- PLANS: the host and confirmed participants always; while active, also anyone with a participation row (invited, requested, or who declined, was declined or left, so they can ask again) and anyone allowed by the visibility rule. A cancelled plan is seen only by the host and confirmed participants. Visibility tables: host only.
 - PLAN_PARTICIPANTS: the host sees all rows; others who can see the plan see confirmed participants; each person sees their own row.
 - JOIN_SUGGESTIONS: the host and the person who suggested.
 - PLAN_PHOTOS, PLAN_NOTES: confirmed participants only.
@@ -266,10 +266,5 @@ Rules: a CHECK ties each type to the right reference (friend types → friendshi
 - New: PLAN_VISIBLE_GROUPS, PLAN_VISIBLE_FRIENDS, JOIN_SUGGESTIONS, PLAN_NOTES, NOTIFICATIONS.
 - Removed: COORDINATIONS, AVAILABILITIES, SLOT_REQUESTS.
 
-## Questions for you before we build
-1. **Album timing:** can photos and notes be added only from the plan's date onward ("during and after"), and not at all for a plan with no date yet?
-2. **Who invites:** only the host, or can confirmed participants invite their own friends too?
-3. **Participant list:** can everyone who sees a plan see who's going, or only participants?
-4. **Plan updates:** should participants get a notification when the host changes the date, time or location (`plan_updated`)?
-5. **Leaving and rejoining:** after leaving (or being declined), can someone ask to join the same plan again?
-6. **Friendship ends:** when two people stop being friends, should they also be removed from each other's plans' invitations and audiences, or only from Friend Groups?
+## Questions
+All answered; the answers are in DECISIONS.md (Activities, Friends & Groups).

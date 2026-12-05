@@ -1,0 +1,288 @@
+-- Database tests for the approved DSD (docs/DSD.md).
+-- Run on plain PostgreSQL after 00_supabase_stub.sql and the migrations.
+-- Every statement after a line "EXPECT ERR …" must fail; everything else must succeed.
+\set ON_ERROR_STOP 0
+\set a '''00000000-0000-0000-0000-0000000000a1'''
+\set b '''00000000-0000-0000-0000-0000000000b1'''
+\set c '''00000000-0000-0000-0000-0000000000c1'''
+\set d '''00000000-0000-0000-0000-0000000000d1'''
+
+\echo '=== SIGN-UP'
+insert into auth.users (id, email, raw_user_meta_data) values
+ (:a, 'Ana@X.com', '{"first_name":" Ana ","last_name":"Levi","phone":"+972 50-111-1111"}'),
+ (:b, 'ben@x.com', '{"first_name":"Ben","last_name":"Cohen","phone":"0502222222"}'),
+ (:c, 'chen@x.com', '{"first_name":"Chen","last_name":"Bar","phone":"050-333-3333"}'),
+ (:d, 'dana@x.com', '{"first_name":"Dana","last_name":"Gil","phone":"0504444444"}');
+select first_name, last_name, email, phone from users order by phone;
+\echo 'EXPECT ERR phone taken (another format of the same number)'
+insert into auth.users (id, email, raw_user_meta_data) values
+ (gen_random_uuid(), 'e@x.com', '{"first_name":"E","last_name":"E","phone":"972502222222"}');
+\echo 'EXPECT ERR bad phone'
+insert into auth.users (id, email, raw_user_meta_data) values
+ (gen_random_uuid(), 'f@x.com', '{"first_name":"F","last_name":"F","phone":"12345"}');
+\echo 'EXPECT ERR missing name'
+insert into auth.users (id, email, raw_user_meta_data) values
+ (gen_random_uuid(), 'g@x.com', '{"first_name":"","last_name":"G","phone":"0505555555"}');
+set role anon;
+select is_phone_registered('050 222 2222') as taken, is_phone_registered('0509999999') as free;
+\echo 'EXPECT ERR guests read no tables'
+select count(*) from users;
+\echo 'EXPECT ERR guests can not search'
+select * from search_user_by_phone('0502222222');
+reset role;
+
+\echo '=== PROFILE'
+set role authenticated;
+set request.jwt.claim.sub = :a;
+select first_name, email, phone from my_profile();
+\echo '--- strangers are invisible'
+select count(*) as visible_users from users;
+\echo 'EXPECT ERR others'' email and phone are not readable'
+select email from users;
+update users set phone = '052-123-4567', first_name = 'Anna' where user_id = auth.uid();
+select first_name, phone from my_profile();
+\echo 'EXPECT ERR phone taken on update'
+update users set phone = '0502222222' where user_id = auth.uid();
+\echo 'EXPECT ERR email is not editable here'
+update users set email = 'x@x.com' where user_id = auth.uid();
+update users set first_name = 'Hacked' where user_id = :b;
+select count(*) as hacked from users where first_name = 'Hacked';
+
+\echo '=== FRIENDS'
+select first_name, relation from search_user_by_phone('+972-50-222-2222');
+select count(*) as partial_match from search_user_by_phone('050222');
+select send_friend_request(:b) as a_to_b;
+select send_friend_request(:b) as again;
+\echo 'EXPECT ERR yourself'
+select send_friend_request(:a);
+\echo 'EXPECT ERR insert as someone else'
+insert into friendships (requester_id, addressee_id) values (:c, :d);
+\echo 'EXPECT ERR the requester can not accept their own request'
+update friendships set status = 'accepted' where requester_id = :a;
+select status from friendships where requester_id = :a;
+set request.jwt.claim.sub = :b;
+select first_name, relation from search_user_by_phone('0521234567');
+select type, actor_id = :a as from_ana from notifications;
+\echo '--- Ben declines; Ana still sees "sent"; Ben later sends his own request'
+update friendships set status = 'declined' where addressee_id = auth.uid();
+set request.jwt.claim.sub = :a;
+select relation from search_user_by_phone('0502222222');
+select send_friend_request(:b) as ana_resends;
+set request.jwt.claim.sub = :b;
+select send_friend_request(:a) as ben_sends;
+set request.jwt.claim.sub = :a;
+select send_friend_request(:b) as ana_accepts_by_adding;
+select type from notifications order by notification_id;
+\echo '--- Ana↔Chen and Ben↔Chen friends too; Dana stays a stranger'
+select send_friend_request(:c);
+set request.jwt.claim.sub = :c;
+update friendships set status = 'accepted' where addressee_id = auth.uid();
+select send_friend_request(:b);
+set request.jwt.claim.sub = :b;
+update friendships set status = 'accepted' where addressee_id = auth.uid() and status = 'pending';
+\echo 'EXPECT ERR an answer is final'
+update friendships set status = 'declined' where addressee_id = auth.uid();
+select count(*) as bens_friendships from friendships where status = 'accepted';
+
+\echo '=== FRIEND GROUPS (private)'
+set request.jwt.claim.sub = :a;
+insert into friend_groups (owner_id, name) values (auth.uid(), 'Close Friends');
+insert into friend_group_members select group_id, :b from friend_groups where name = 'Close Friends';
+\echo 'EXPECT ERR only friends join a group'
+insert into friend_group_members select group_id, :d from friend_groups where name = 'Close Friends';
+\echo 'EXPECT ERR duplicate group name'
+insert into friend_groups (owner_id, name) values (auth.uid(), 'Close Friends');
+\echo 'EXPECT ERR a group for someone else'
+insert into friend_groups (owner_id, name) values (:b, 'Mine');
+set request.jwt.claim.sub = :b;
+select count(*) as ben_sees_anas_groups from friend_groups;
+select count(*) as ben_sees_memberships from friend_group_members;
+
+\echo '=== FREE TIME'
+set request.jwt.claim.sub = :a;
+select save_free_slot(null, current_date + 2, '18:00', '21:00', 'drinks?', 'all_friends') is not null as all_friends_slot;
+select save_free_slot(null, current_date + 3, '10:00', '12:00', null, 'custom',
+       array(select group_id from friend_groups where name = 'Close Friends'), '{}') is not null as group_slot;
+\echo 'EXPECT ERR overlapping free time'
+select save_free_slot(null, current_date + 2, '20:00', '22:00', null, 'all_friends');
+select save_free_slot(null, current_date + 2, '21:00', '22:00', null, 'all_friends') is not null as touching_is_fine;
+\echo 'EXPECT ERR in the past'
+select save_free_slot(null, current_date - 1, '10:00', '11:00', null, 'all_friends');
+\echo 'EXPECT ERR end before start'
+select save_free_slot(null, current_date + 4, '11:00', '10:00', null, 'all_friends');
+\echo 'EXPECT ERR custom with nobody'
+select save_free_slot(null, current_date + 4, '10:00', '11:00', null, 'custom');
+\echo 'EXPECT ERR a stranger in the audience'
+select save_free_slot(null, current_date + 5, '10:00', '11:00', null, 'custom', '{}', array[:d]::uuid[]);
+select count(*) as visible_after_failed_save from free_slots where slot_date = current_date + 5;
+set request.jwt.claim.sub = :b;
+select slot_date - current_date as day, start_time from free_slots order by 1, 2;
+set request.jwt.claim.sub = :c;
+select slot_date - current_date as day, start_time from free_slots order by 1, 2;
+set request.jwt.claim.sub = :d;
+select count(*) as dana_sees from free_slots;
+\echo '--- live group: Ana adds Chen to Close Friends, Chen now sees the group slot'
+set request.jwt.claim.sub = :a;
+insert into friend_group_members select group_id, :c from friend_groups where name = 'Close Friends';
+set request.jwt.claim.sub = :c;
+select slot_date - current_date as day from free_slots order by 1;
+\echo 'EXPECT ERR editing someone else''s slot (no row, raises)'
+select save_free_slot((select min(slot_id) from free_slots), current_date + 6, '10:00', '11:00', null, 'all_friends');
+
+\echo '=== PLANS'
+set request.jwt.claim.sub = :a;
+select create_plan('Pizza night') is not null as title_only;
+select create_plan('Hike', current_date + 7, '08:00', 'Carmel', 'custom', '{}', array[:b]::uuid[],
+                   '{}', array[:c]::uuid[]) is not null as custom_plan;
+\echo 'EXPECT ERR a time without a date'
+select create_plan('Bad', null, '10:00');
+\echo 'EXPECT ERR in the past'
+select create_plan('Old', current_date - 1);
+\echo 'EXPECT ERR inviting a stranger'
+select create_plan('Party', null, null, null, 'all_friends', '{}', '{}', '{}', array[:d]::uuid[]);
+select title, (select count(*) from plan_participants pp where pp.plan_id = p.plan_id) as people
+  from plans p order by plan_id;
+\echo '--- Ben: sees Pizza (all friends) and Hike (custom: him); Chen: Pizza and Hike (invited); Dana: none'
+set request.jwt.claim.sub = :b;
+select title from plans order by plan_id;
+select count(*) as ben_sees_pending_invite from plan_participants where status = 'invited';
+set request.jwt.claim.sub = :c;
+select title from plans order by plan_id;
+select type from notifications where type = 'plan_invite';
+set request.jwt.claim.sub = :d;
+select count(*) as dana_sees_plans from plans;
+\echo '--- Ben can''t edit Ana''s plan (no rows change)'
+set request.jwt.claim.sub = :b;
+update plans set title = 'Mine now';
+select count(*) as renamed from plans where title = 'Mine now';
+\echo 'EXPECT ERR only the host invites'
+insert into plan_participants (plan_id, user_id, status)
+  select plan_id, :c, 'invited' from plans where title = 'Pizza night';
+\echo 'EXPECT ERR participants can''t be deleted'
+delete from plan_participants where user_id = auth.uid();
+
+\echo '=== JOIN REQUESTS'
+select request_to_join((select plan_id from plans where title = 'Pizza night'),
+                       current_date + 10, '20:00', 'My place') is not null as ben_asks;
+select request_to_join((select plan_id from plans where title = 'Pizza night'),
+                       null, null, 'Your place') is not null as ben_changes_suggestion;
+select suggested_date, suggested_location from join_suggestions;
+\echo 'EXPECT ERR Ben can''t approve himself'
+update plan_participants set status = 'confirmed' where user_id = auth.uid();
+set request.jwt.claim.sub = :d;
+\echo 'EXPECT ERR Dana can''t ask to join a plan she can''t see'
+select request_to_join((select plan_id from plans where host_id = :a order by plan_id limit 1));
+set request.jwt.claim.sub = :a;
+select pp.status, js.suggested_location from plan_participants pp
+  left join join_suggestions js using (participation_id) where pp.user_id = :b;
+select type from notifications where type = 'join_request';
+update plan_participants set status = 'rejected'
+ where user_id = :b and plan_id = (select plan_id from plans where title = 'Pizza night');
+set request.jwt.claim.sub = :b;
+select type from notifications where type = 'join_rejected';
+select request_to_join((select plan_id from plans where title = 'Pizza night')) is not null as ben_asks_again;
+select count(*) as old_suggestion_gone from join_suggestions;
+set request.jwt.claim.sub = :a;
+update plan_participants set status = 'confirmed'
+ where user_id = :b and plan_id = (select plan_id from plans where title = 'Pizza night');
+\echo '--- Chen accepts the Hike invite; Ben (custom-visible) sees Chen confirmed but not pending ones'
+set request.jwt.claim.sub = :c;
+update plan_participants set status = 'confirmed'
+ where user_id = auth.uid() and plan_id = (select plan_id from plans where title = 'Hike');
+set request.jwt.claim.sub = :b;
+select p.title, pp.status, u.first_name from plan_participants pp
+  join plans p using (plan_id) join users u using (user_id) order by 1, 3;
+\echo 'EXPECT ERR the host can''t leave'
+set request.jwt.claim.sub = :a;
+update plan_participants set status = 'left'
+ where user_id = auth.uid() and plan_id = (select plan_id from plans where title = 'Hike');
+\echo '--- Chen leaves Hike, host is notified; Chen asks to join again'
+set request.jwt.claim.sub = :c;
+update plan_participants set status = 'left'
+ where user_id = auth.uid() and plan_id = (select plan_id from plans where title = 'Hike');
+select request_to_join((select plan_id from plans where title = 'Hike')) is not null as chen_asks_again;
+\echo '--- asking twice while pending stays one request'
+select request_to_join((select plan_id from plans where title = 'Hike')) is null as should_be_false;
+set request.jwt.claim.sub = :a;
+select type from notifications where type in ('participant_left') ;
+
+\echo '=== PLAN UPDATES AND CANCEL'
+\echo '--- a new place notifies confirmed Ben once; a new title does not'
+update plans set location = 'Pizza place' where title = 'Pizza night';
+update plans set title = 'Pizza party' where title = 'Pizza night';
+update plans set title = 'Pizza night' where title = 'Pizza party';
+update plans set title = 'Big hike' where title = 'Hike';
+set request.jwt.claim.sub = :b;
+select count(*) as ben_pizza_updates from notifications n join plans p using (plan_id)
+ where n.type = 'plan_updated' and p.title = 'Pizza night';
+set request.jwt.claim.sub = :a;
+set request.jwt.claim.sub = :a;
+update plans set status = 'cancelled' where title = 'Big hike';
+\echo 'EXPECT ERR a cancelled plan stays cancelled'
+update plans set status = 'active' where title = 'Big hike';
+set request.jwt.claim.sub = :c;
+select type from notifications where type = 'plan_cancelled';
+select count(*) as chen_sees_cancelled_plan_he_only_requested from plans where title = 'Big hike';
+set request.jwt.claim.sub = :b;
+select status from plans where title = 'Big hike';
+\echo 'EXPECT ERR no joining a cancelled plan'
+select request_to_join((select plan_id from plans where title = 'Big hike'));
+
+\echo '=== ALBUM'
+set request.jwt.claim.sub = :a;
+select create_plan('Coffee today', current_date) is not null;
+select create_plan('Coffee tomorrow', current_date + 1) is not null;
+insert into plan_notes (plan_id, author_id, body)
+  select plan_id, auth.uid(), 'So fun' from plans where title = 'Coffee today';
+\echo 'EXPECT ERR the album opens on the plan''s date'
+insert into plan_notes (plan_id, author_id, body)
+  select plan_id, auth.uid(), 'Early' from plans where title = 'Coffee tomorrow';
+\echo 'EXPECT ERR a plan with no date has no album'
+insert into plan_notes (plan_id, author_id, body)
+  select plan_id, auth.uid(), 'No date' from plans where title = 'Pizza night';
+insert into plan_photos (plan_id, uploaded_by, file_url)
+  select plan_id, auth.uid(), plan_id || '/' || auth.uid() || '/1.jpg' from plans where title = 'Coffee today';
+set request.jwt.claim.sub = :b;
+select count(*) as ben_sees_notes_of_plan_he_isnt_in from plan_notes;
+\echo 'EXPECT ERR not a participant'
+insert into plan_notes (plan_id, author_id, body)
+  select plan_id, auth.uid(), 'Hi' from plans where title = 'Coffee today';
+\echo '--- storage: Ben can''t upload into the album; Ana can, in her own folder'
+\echo 'EXPECT ERR storage upload by a non-participant'
+insert into storage.objects (bucket_id, name)
+  select 'plan-photos', plan_id || '/' || auth.uid() || '/x.jpg' from plans where title = 'Coffee today';
+\echo '--- Ana uploads into her own folder'
+set request.jwt.claim.sub = :a;
+insert into storage.objects (bucket_id, name)
+  select 'plan-photos', plan_id || '/' || auth.uid() || '/x.jpg' from plans where title = 'Coffee today';
+\echo 'EXPECT ERR storage upload into someone else''s folder'
+insert into storage.objects (bucket_id, name)
+  select 'plan-photos', plan_id || '/' || :b || '/y.jpg' from plans where title = 'Coffee today';
+\echo '--- Ana sees 1 photo file; Ben sees none'
+select count(*) as ana_sees_photo_files from storage.objects;
+set request.jwt.claim.sub = :b;
+select count(*) as ben_sees_photo_files from storage.objects;
+set request.jwt.claim.sub = :a;
+
+\echo '=== FRIENDSHIP ENDS'
+\echo '--- Ana invites Ben to a new plan, Ben asked to join Pizza (already confirmed there)'
+select create_plan('Movie', null, null, null, 'custom', '{}', array[:b]::uuid[], '{}', array[:b]::uuid[]) is not null;
+set request.jwt.claim.sub = :b;
+delete from friendships where :a in (requester_id, addressee_id);
+set request.jwt.claim.sub = :a;
+select title, pp.status from plan_participants pp join plans p using (plan_id)
+ where pp.user_id = :b order by 1;
+select count(*) as ben_in_groups from friend_group_members where member_id = :b;
+select count(*) as ben_in_visibility from plan_visible_friends where user_id = :b;
+set request.jwt.claim.sub = :b;
+select title from plans order by plan_id;
+
+\echo '=== NOTIFICATIONS'
+set request.jwt.claim.sub = :c;
+update notifications set read_at = now();
+select count(*) filter (where read_at is null) as unread, count(*) as total from notifications;
+\echo 'EXPECT ERR notifications are written only by the database'
+insert into notifications (recipient_id, type, plan_id) values (:c, 'plan_invite', 1);
+\echo 'EXPECT ERR only read_at can change'
+update notifications set type = 'friend_request';
+reset role;
