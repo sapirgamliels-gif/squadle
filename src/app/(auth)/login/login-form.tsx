@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useActionState } from "react";
 import { signIn } from "../actions";
 import { SubmitButton } from "@/components/submit-button";
@@ -24,6 +25,9 @@ export function LoginForm({ next }: { next: string }) {
       <label className="block">
         <span className="sq-label">Password</span>
         <input name="password" type="password" autoComplete="current-password" required className="sq-field" />
+        <Link href="/forgot-password" className="mt-1.5 inline-block text-[15px] font-semibold text-blue hover:underline">
+          Forgot password?
+        </Link>
       </label>
       <FormMessage error={state?.error} />
       <SubmitButton pendingText="Logging in…">Log in</SubmitButton>
