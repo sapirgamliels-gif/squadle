@@ -32,6 +32,7 @@ These decisions override SPEC.md wherever the two differ.
 - A group is NOT a shared space: it has no chat, no album and no activities of its own.
 - Only confirmed friends can be added to a group.
 - Friends are searched by phone number.
+- When a friendship ends, the two people are removed from each other's private groups and visibility lists, and pending invites/requests between them are cancelled. Plans they already joined stay as they are.
 
 ## Activities (plans)
 - You create a plan, not a group. A plan can start with only a title.
@@ -47,6 +48,11 @@ These decisions override SPEC.md wherever the two differ.
 - A plan opens as an overlay on top of the calendar: a bottom sheet on mobile, a centered modal with a dimmed page behind it on desktop. It has its own URL (e.g. /homepage?plan=ID) so it can be shared by link.
 - A cancelled plan is shown to its participants as cancelled (greyed out). It doesn't appear in history or albums.
 - When requesting to join, a friend can suggest a date, time or location. The host decides whether to update the plan. No voting in the MVP.
+- Only the host can invite people.
+- Anyone who can see a plan can see its confirmed participants. Pending invites and join requests are visible only to the host.
+- When the host changes the date, time or location, participants are notified.
+- Someone who left a plan or was declined can request to join again, with only one pending request at a time.
+- A plan's album (photos and notes) opens on the plan's date: content can be added only from that date onward. A plan without a date has no album yet.
 
 ## Free time
 - A user's free time slots can't overlap each other.
@@ -77,3 +83,4 @@ Design the database as a relational model normalized to 3NF:
 ## Answered questions
 - SPEC.md section 3.4 (Shared Albums & Activity History) is the last section of the spec.
 - The database is rebuilt from scratch for the new design (the cloud database holds test data only).
+- The DSD in docs/DSD.md is approved.
