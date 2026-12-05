@@ -1,12 +1,18 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useMemo, useState } from "react";
+import { Overlay } from "@/components/overlay";
+import type { PlanDetail } from "@/lib/plans";
 import { WEEKDAYS, monthLabel, type Ymd } from "@/lib/calendar";
 import { overlapWindows, heat, type OverlapWindow } from "@/lib/overlap";
 import type { GroupOption } from "@/components/audience-picker";
 import type { Person } from "@/lib/types";
 import { DayPanel } from "./day-panel";
+import { planLine } from "./plan-line";
+import { PlanForm, type PlanFormStart } from "./plan-form";
+import { PlanPanel } from "./plan-panel";
 import type { CalendarPlan, CalendarSlot } from "./types";
 
 export type CalendarProps = {
@@ -21,7 +27,14 @@ export type CalendarProps = {
   groups: GroupOption[];
   slots: CalendarSlot[];
   plans: CalendarPlan[];
+  undated: CalendarPlan[];
+  monthParam: string | null;
+  openPlan: PlanDetail | null;
+  planNotFound: boolean;
 };
+
+/** Plans I'm part of (hosting, going, invited, asked to join) vs. ones I can only see */
+const isMine = (p: CalendarPlan) => p.is_host || ["confirmed", "invited", "requested"].includes(p.my_status ?? "");
 
 /** Heat colors: how many of the selected friends are free at the same time */
 const HEAT = ["", "", "bg-[#D7F5EA]", "bg-[#A6E9CF]", "bg-[#6FD8B0]"];
@@ -30,10 +43,19 @@ const heatClass = (n: number) => HEAT[Math.min(n, 4)];
 type Filter = { kind: "all" } | { kind: "group"; id: number } | { kind: "friends"; ids: string[] };
 
 export function Calendar(props: CalendarProps) {
-  const { year, month, weeks, today, prevMonth, nextMonth, me, friends, groups, slots, plans } = props;
+  const { year, month, weeks, today, prevMonth, nextMonth, me, friends, groups, slots, plans, undated } = props;
+  const { monthParam, openPlan, planNotFound } = props;
+  const router = useRouter();
   const [filter, setFilter] = useState<Filter>({ kind: "all" });
   const [openDay, setOpenDay] = useState<Ymd | null>(null);
+  const [planForm, setPlanForm] = useState<PlanFormStart | null>(null);
   const closeDay = useCallback(() => setOpenDay(null), []);
+  const closeForm = useCallback(() => setPlanForm(null), []);
+
+  // A plan opens over the calendar with its own URL (DECISIONS: /homepage?plan=ID)
+  const base = monthParam ? `/homepage?month=${monthParam}` : "/homepage";
+  const planHref = (id: number) => `${base}${monthParam ? "&" : "?"}plan=${id}`;
+  const closePlan = useCallback(() => router.push(base, { scroll: false }), [router, base]);
 
   // Whose free time counts for the heatmap (DECISIONS: all friends whose free time I can see,
   // narrowed to a Friend Group or to chosen friends)
@@ -50,7 +72,7 @@ export function Calendar(props: CalendarProps) {
       return map.get(d)!;
     };
     for (const s of slots) (s.owner_id === me.user_id ? get(s.slot_date).mine : get(s.slot_date).friends).push(s);
-    for (const p of plans) get(p.plan_date).plans.push(p);
+    for (const p of plans) if (p.plan_date) get(p.plan_date).plans.push(p);
     for (const [, day] of map) day.windows = overlapWindows(day.friends, selected);
     return map;
   }, [slots, plans, me.user_id, selected]);
@@ -77,6 +99,10 @@ export function Calendar(props: CalendarProps) {
           </Link>
         </div>
       </div>
+
+      <button type="button" className="sq-btn sq-btn--primary" onClick={() => setPlanForm({})}>
+        Make a plan
+      </button>
 
       {/* Heatmap filter */}
       <div className="space-y-2">
@@ -142,13 +168,15 @@ export function Calendar(props: CalendarProps) {
             const past = date < today;
             const h = day ? heat(day.windows) : 0;
             const activePlans = day?.plans.filter((p) => p.status === "active") ?? [];
+            const myPlans = activePlans.filter(isMine);
             const cancelled = (day?.plans.length ?? 0) > activePlans.length;
             const label = [
               date,
               h >= 2 && `${h} friends free together`,
               day?.mine.length && "you're free",
               day?.friends.length && `${new Set(day.friends.map((s) => s.owner_id)).size} friends free`,
-              activePlans.length && `${activePlans.length} plans`,
+              myPlans.length && `${myPlans.length} of your plans`,
+              activePlans.length > myPlans.length && `${activePlans.length - myPlans.length} plans you can join`,
             ]
               .filter(Boolean)
               .join(", ");
@@ -166,7 +194,10 @@ export function Calendar(props: CalendarProps) {
                 <span className="flex h-2 items-center gap-0.5" aria-hidden="true">
                   {day?.mine.length ? <span className="size-1.5 rounded-full bg-blue" /> : null}
                   {day?.friends.length ? <span className="size-1.5 rounded-full bg-violet" /> : null}
-                  {activePlans.length ? <span className="size-1.5 rounded-full bg-pink" /> : null}
+                  {myPlans.length ? <span className="size-1.5 rounded-full bg-pink" /> : null}
+                  {activePlans.length > myPlans.length ? (
+                    <span className="size-1.5 rounded-full border border-pink" />
+                  ) : null}
                   {cancelled && !activePlans.length ? <span className="size-1.5 rounded-full bg-muted/40" /> : null}
                 </span>
               </button>
@@ -183,14 +214,61 @@ export function Calendar(props: CalendarProps) {
           <span className="size-2 rounded-full bg-violet" /> Friends free
         </li>
         <li className="flex items-center gap-1.5">
-          <span className="size-2 rounded-full bg-pink" /> Plan
+          <span className="size-2 rounded-full bg-pink" /> Your plan
+        </li>
+        <li className="flex items-center gap-1.5">
+          <span className="size-2 rounded-full border border-pink" /> Plan you can join
         </li>
         <li className="flex items-center gap-1.5">
           <span className="h-3 w-5 rounded bg-[#A6E9CF]" /> 2+ friends free together
         </li>
       </ul>
 
-      {openDay && (
+      {undated.length > 0 && (
+        <section className="space-y-2">
+          <h2 className="sq-section">No date yet</h2>
+          <ul className="space-y-2">
+            {undated.map((p) => (
+              <li key={p.plan_id}>
+                <Link href={planHref(p.plan_id)} scroll={false} className="sq-card flex items-center justify-between gap-3 !py-3">
+                  <span className="min-w-0">
+                    <span className="block truncate font-bold">{p.title}</span>
+                    <span className="sq-muted">{planLine(p)}</span>
+                  </span>
+                  <span aria-hidden="true" className="text-xl">›</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {planForm && (
+        <Overlay title="Make a plan" onClose={closeForm}>
+          <PlanForm
+            start={planForm}
+            friends={friends}
+            groups={groups}
+            onCancel={closeForm}
+            onSaved={(id) => {
+              setPlanForm(null);
+              setOpenDay(null);
+              router.push(planHref(id), { scroll: false });
+            }}
+          />
+        </Overlay>
+      )}
+
+      {openPlan && (
+        <PlanPanel key={openPlan.plan_id} plan={openPlan} friends={friends} groups={groups} onClose={closePlan} />
+      )}
+      {planNotFound && (
+        <Overlay title="Plan not found" onClose={closePlan}>
+          <p>This plan doesn&apos;t exist, or it isn&apos;t shared with you.</p>
+        </Overlay>
+      )}
+
+      {openDay && !openPlan && !planForm && (
         <DayPanel
           date={openDay}
           today={today}
@@ -198,8 +276,11 @@ export function Calendar(props: CalendarProps) {
           groups={groups}
           day={byDay.get(openDay) ?? { mine: [], friends: [], plans: [], windows: [] }}
           onClose={closeDay}
+          planHref={planHref}
+          onMakePlan={setPlanForm}
         />
       )}
     </div>
   );
 }
+

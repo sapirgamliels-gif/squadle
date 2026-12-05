@@ -1,6 +1,7 @@
 import { requireUser } from "@/lib/auth";
 import { addMonths, monthGrid, monthKey, parseMonth, todayIL } from "@/lib/calendar";
 import { getFriendships, getMyGroups } from "@/lib/friends";
+import { getPlanDetail } from "@/lib/plans";
 import type { ParticipationStatus, PlanStatus, Visibility } from "@/lib/types";
 import { Calendar } from "./calendar";
 import type { CalendarPlan, CalendarSlot } from "./types";
@@ -10,17 +11,15 @@ type SlotRow = Omit<CalendarSlot, "group_ids" | "friend_ids"> & {
   free_slot_visible_friends: { user_id: string }[];
 };
 type PlanRow = {
-  status: ParticipationStatus;
-  plan: {
-    plan_id: number;
-    host_id: string;
-    title: string;
-    plan_date: string | null;
-    start_time: string | null;
-    location: string | null;
-    status: PlanStatus;
-  };
+  plan_id: number;
+  host_id: string;
+  title: string;
+  plan_date: string | null;
+  start_time: string | null;
+  location: string | null;
+  status: PlanStatus;
 };
+const PLAN_COLUMNS = "plan_id, host_id, title, plan_date, start_time, location, status";
 
 /** SPEC 2.2 /homepage: the shared month calendar (DECISIONS: the homepage is the calendar) */
 export default async function HomePage({ searchParams }: PageProps<"/homepage">) {
@@ -31,8 +30,11 @@ export default async function HomePage({ searchParams }: PageProps<"/homepage">)
   const from = weeks[0][0];
   const to = weeks[weeks.length - 1][6];
 
+  const planParam = typeof params.plan === "string" ? params.plan : null;
+  const planId = planParam && /^\d{1,18}$/.test(planParam) ? Number(planParam) : null;
+
   const { supabase, user, profile } = await requireUser();
-  const [{ friends }, groups, slotsRes, plansRes] = await Promise.all([
+  const [{ friends }, groups, slotsRes, datedRes, undatedRes, mineRes, openPlan] = await Promise.all([
     getFriendships(supabase, user.id),
     getMyGroups(supabase),
     // RLS returns my slots and the friends' slots I'm allowed to see
@@ -45,15 +47,12 @@ export default async function HomePage({ searchParams }: PageProps<"/homepage">)
       .lte("slot_date", to)
       .order("start_time")
       .returns<SlotRow[]>(),
-    // My plans: confirmed, invited or asked to join
-    supabase
-      .from("plan_participants")
-      .select("status, plan:plans!inner(plan_id, host_id, title, plan_date, start_time, location, status)")
-      .eq("user_id", user.id)
-      .in("status", ["confirmed", "invited", "requested"])
-      .gte("plan.plan_date", from)
-      .lte("plan.plan_date", to)
-      .returns<PlanRow[]>(),
+    // Plans I can see (RLS): mine, ones I'm invited to or asked to join, and ones shared with me
+    supabase.from("plans").select(PLAN_COLUMNS).gte("plan_date", from).lte("plan_date", to).returns<PlanRow[]>(),
+    // Plans without a date yet (not on the calendar grid)
+    supabase.from("plans").select(PLAN_COLUMNS).is("plan_date", null).eq("status", "active").returns<PlanRow[]>(),
+    supabase.from("plan_participants").select("plan_id, status").eq("user_id", user.id).returns<{ plan_id: number; status: ParticipationStatus }[]>(),
+    planId ? getPlanDetail(supabase, planId, user.id) : null,
   ]);
 
   const slots: CalendarSlot[] = (slotsRes.data ?? []).map(
@@ -64,18 +63,20 @@ export default async function HomePage({ searchParams }: PageProps<"/homepage">)
       friend_ids: free_slot_visible_friends.map((f) => f.user_id),
     }),
   );
-  const plans: CalendarPlan[] = (plansRes.data ?? [])
-    .filter((r) => r.plan.plan_date && (r.plan.status === "active" || r.status === "confirmed"))
-    .map((r) => ({
-      plan_id: r.plan.plan_id,
-      title: r.plan.title,
-      plan_date: r.plan.plan_date!,
-      start_time: r.plan.start_time,
-      location: r.plan.location,
-      status: r.plan.status,
-      my_status: r.status,
-      is_host: r.plan.host_id === user.id,
-    }));
+  const myStatus = new Map((mineRes.data ?? []).map((r) => [r.plan_id, r.status]));
+  const toCalendarPlan = (p: PlanRow): CalendarPlan => ({
+    plan_id: p.plan_id,
+    title: p.title,
+    plan_date: p.plan_date,
+    start_time: p.start_time,
+    location: p.location,
+    status: p.status,
+    my_status: myStatus.get(p.plan_id) ?? null,
+    is_host: p.host_id === user.id,
+  });
+  const byTime = (a: CalendarPlan, b: CalendarPlan) => (a.start_time ?? "99").localeCompare(b.start_time ?? "99");
+  const plans = (datedRes.data ?? []).map(toCalendarPlan).sort(byTime);
+  const undated = (undatedRes.data ?? []).map(toCalendarPlan);
 
   const prev = addMonths(year, month, -1);
   const next = addMonths(year, month, 1);
@@ -93,6 +94,10 @@ export default async function HomePage({ searchParams }: PageProps<"/homepage">)
       groups={groups}
       slots={slots}
       plans={plans}
+      undated={undated}
+      monthParam={typeof params.month === "string" ? params.month : null}
+      openPlan={openPlan}
+      planNotFound={planParam !== null && !openPlan}
     />
   );
 }

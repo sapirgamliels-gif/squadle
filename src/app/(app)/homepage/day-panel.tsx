@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState, useTransition } from "react";
 import { Overlay } from "@/components/overlay";
 import { Avatar } from "@/components/avatar";
@@ -10,11 +11,12 @@ import type { OverlapWindow } from "@/lib/overlap";
 import type { Person } from "@/lib/types";
 import { deleteFreeSlot } from "./actions";
 import { FreeSlotForm } from "./free-slot-form";
+import { planLine } from "./plan-line";
+import type { PlanFormStart } from "./plan-form";
 import type { CalendarPlan, CalendarSlot } from "./types";
 
 type Day = { mine: CalendarSlot[]; friends: CalendarSlot[]; plans: CalendarPlan[]; windows: OverlapWindow[] };
 
-const STATUS_TAG: Record<string, string> = { invited: "Invited", requested: "Asked to join" };
 
 /** A day's details and actions (SPEC 2.2: clicking a day opens the day's details and creation actions) */
 export function DayPanel({
@@ -24,6 +26,8 @@ export function DayPanel({
   groups,
   day,
   onClose,
+  planHref,
+  onMakePlan,
 }: {
   date: Ymd;
   today: Ymd;
@@ -31,6 +35,8 @@ export function DayPanel({
   groups: GroupOption[];
   day: Day;
   onClose: () => void;
+  planHref: (id: number) => string;
+  onMakePlan: (start: PlanFormStart) => void;
 }) {
   const [editing, setEditing] = useState<CalendarSlot | "new" | null>(null);
   const past = date < today;
@@ -56,16 +62,18 @@ export function DayPanel({
               <h3 className="sq-card-title mb-2">Plans</h3>
               <ul className="space-y-2">
                 {day.plans.map((p) => (
-                  <li
-                    key={p.plan_id}
-                    className={`sq-card !py-3 ${p.status === "cancelled" ? "opacity-50" : ""}`}
-                  >
-                    <p className={`font-bold ${p.status === "cancelled" ? "line-through" : ""}`}>{p.title}</p>
-                    <p className="sq-muted">
-                      {[p.start_time && hhmm(p.start_time), p.location].filter(Boolean).join(" · ") || "Details to be decided"}
-                      {p.status === "cancelled" && " · Cancelled"}
-                      {p.status === "active" && STATUS_TAG[p.my_status] && ` · ${STATUS_TAG[p.my_status]}`}
-                    </p>
+                  <li key={p.plan_id}>
+                    <Link
+                      href={planHref(p.plan_id)}
+                      scroll={false}
+                      className={`sq-card flex items-center justify-between gap-3 !py-3 ${p.status === "cancelled" ? "opacity-50" : ""}`}
+                    >
+                      <span className="min-w-0">
+                        <span className={`block truncate font-bold ${p.status === "cancelled" ? "line-through" : ""}`}>{p.title}</span>
+                        <span className="sq-muted">{planLine(p)}</span>
+                      </span>
+                      <span aria-hidden="true" className="text-xl">›</span>
+                    </Link>
                   </li>
                 ))}
               </ul>
@@ -83,6 +91,15 @@ export function DayPanel({
                       {w.start}–{w.end}
                       {iAmFree(w) && <span className="sq-tag sq-tag--free ml-2 align-middle">You too</span>}
                     </p>
+                    {!past && (
+                      <button
+                        type="button"
+                        className="float-right font-semibold text-blue hover:underline"
+                        onClick={() => onMakePlan({ date, time: w.start, friendIds: w.people })}
+                      >
+                        Plan with them
+                      </button>
+                    )}
                     <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                       {w.people.map((id) => {
                         const p = person.get(id);
@@ -144,7 +161,11 @@ export function DayPanel({
               </ul>
             )}
           </section>
-          <p className="sq-muted text-center text-[13px]">Making plans from here is coming next.</p>
+          {!past && (
+            <button type="button" className="sq-btn sq-btn--secondary" onClick={() => onMakePlan({ date })}>
+              Make a plan on this day
+            </button>
+          )}
         </div>
       )}
     </Overlay>

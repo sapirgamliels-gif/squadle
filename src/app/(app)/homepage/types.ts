@@ -17,10 +17,11 @@ export type CalendarSlot = {
 export type CalendarPlan = {
   plan_id: number;
   title: string;
-  plan_date: Ymd;
+  plan_date: Ymd | null;
   start_time: string | null;
   location: string | null;
   status: PlanStatus;
-  my_status: ParticipationStatus;
+  /** null: a plan I can see (by its visibility) but am not part of */
+  my_status: ParticipationStatus | null;
   is_host: boolean;
 };
