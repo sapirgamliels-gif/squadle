@@ -1,0 +1,63 @@
+# Squadle – Decisions
+
+These decisions override SPEC.md wherever the two differ.
+
+## Which documents to use
+- The spec is SPEC.md (English, "Product Requirements & Feature Specification").
+- Ignore the old Hebrew spec ("מסמך אפיון – אפליקציה לתיאום מפגשים בין חברים", with ERD/DSD tabs). It is outdated.
+  There are no group pages and no group coordination rounds ("תיאום") in this app.
+
+## Homepage
+- The homepage (/homepage) is the calendar. Month view, navigate between months, day cells show plans, my free time and friends' visible free time.
+
+## General
+- App name: Squadle.
+- All UI text is in English, left-to-right.
+- Mobile-first web app.
+- The main create button says "Make a plan" / "New plan" (not "Activity").
+
+## Authentication
+- Register and log in with phone number + password.
+- No SMS verification in the MVP.
+
+## Friends & Groups
+- Friend requests must be accepted before two users become friends.
+- Friend Groups are private lists owned by one user (e.g. "Close Friends", "Work Crew"). Group members don't see the group and don't know they are in it.
+- A group is NOT a shared space: it has no chat, no album and no activities of its own.
+- Only confirmed friends can be added to a group.
+
+## Activities (plans)
+- You create a plan, not a group. A plan can start with only a title.
+  Date, time, location and invited people are all optional at creation and can be added later.
+- Details the creator didn't set can be proposed by people who want to join the plan.
+- The people invited to an activity are the "group" of that activity only. Don't mix them with Friend Groups.
+- Inviting a Friend Group = invite the people who are in the group at that moment (a one-time shortcut). Later changes to the group don't affect the activity.
+- Visibility by Friend Group is live: adding or removing someone from the group immediately changes what they can see.
+- The host (creator) approves or declines every join request.
+- Any participant can leave an activity.
+- The host can cancel an activity. All participants are notified.
+- The album of an activity is visible only to its confirmed participants.
+
+## Notifications
+- All requests and updates (friend requests, activity invitations, join requests, cancellations) appear in a notifications panel that opens as an overlay (bell icon) on top of the current page.
+- It is not a separate page.
+- MVP: in-app notifications only. No push, no email.
+
+## Database design rules
+Design the database as a relational model normalized to 3NF:
+- No arrays or lists inside a column. Every many-to-many relationship gets its own junction table.
+- A date is one DATE / TIMESTAMP column, never separate day/month/year fields.
+- Every table has a primary key. Junction tables use a composite key, unless the row has its own lifecycle (a status that changes) — then use a surrogate id.
+- The foreign key goes on the "many" side. A 1:1 relationship = FK with UNIQUE.
+- Don't store derived values (counts, "is past", overlaps) — compute them in queries.
+- Closed value lists (statuses) are enforced with CHECK constraints.
+- Permissions are enforced in the database with Row Level Security, not only in the UI.
+
+## How to work with us
+- Build step by step. Before each step, propose a short plan and wait for our approval.
+- If something in the spec is unclear, ask us instead of deciding.
+
+## Still open – ask us before building these
+- Does an activity open as its own page (/activity/:id) or as an overlay on the calendar?
+- What happens to a cancelled activity on the calendar: hidden, or shown as cancelled?
+- How do people who want to join propose missing details (one proposes and the host approves, or several propose and vote)?
