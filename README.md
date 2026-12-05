@@ -35,6 +35,7 @@ supabase/migrations/
   …0003_rls.sql      Row Level Security לכל טבלה (טבלת התפקידים מסעיף 2)
   …0004_storage.sql  באקט avatars לתמונות פרופיל
   …0005_friends.sql  חיפוש משתמשים, שליחת בקשת חברות ותצוגת הזמנה (שלב 2)
+  …0006_search_by_phone.sql  חיפוש גם לפי מספר טלפון
 supabase/tests/      בדיקות לכללים ול-RLS
 src/proxy.ts         מרענן את הסשן ומפנה אורחים למסך ההתחברות
 src/app/(auth)/      התחברות והרשמה
@@ -50,34 +51,65 @@ src/app/(app)/       המסכים של משתמש מחובר: Home · Who's free
 - פונקציות העזר להרשאות (`are_friends`, `is_group_member`…) נמצאות בסכמה `private`, שלא נחשפת ב-API. כך אי אפשר לשאול דרכן על קשרים בין משתמשים אחרים.
 
 ### חברים (שלב 2)
-- חיפוש לפי שם או לפי אימייל מדויק. האימייל מוצג בתוצאה רק כשחיפשו אותו.
+- חיפוש לפי שם, לפי אימייל מדויק או לפי מספר טלפון מלא. כל הכתיבים של אותו מספר נחשבים זהים (`050-123-4567`, `0501234567`, `+972 50 123 4567`). מספר חלקי לא מוצא אף אחד, כדי שאי אפשר יהיה לסרוק מספרים. האימייל או הטלפון מוצגים בתוצאה רק כשחיפשו אותם.
 - אם הצד השני כבר שלח לך בקשה, לחיצה על Add מאשרת אותה מיד.
 - בקשה שנדחתה ממשיכה להופיע אצל השולח כ-Requested, כדי שלא יוכל לשלוח שוב ושוב. מי שדחה יכול להוסיף אחר כך.
 - קישור ההזמנה (`/invite/<user_id>`) נשלח בוואטסאפ. אורח רואה רק שם פרטי ותמונה, נרשם, וחוזר לקישור כדי להוסיף את מי שהזמין אותו.
 
 ## הרצה מקומית
 
-דרישות: Node 20 ומעלה, ו-Docker (בשביל Supabase המקומי).
+צריך מחשב עם:
+- [Node.js](https://nodejs.org) בגרסה 20 ומעלה
+- [Docker Desktop](https://www.docker.com/products/docker-desktop/), פתוח ורץ (בשביל Supabase המקומי)
+- Git
+
+1. מורידים את הקוד ועוברים לענף:
+
+```bash
+git clone https://github.com/sapirgamliels-gif/squadle.git
+```
+
+```bash
+cd squadle
+```
+
+```bash
+git checkout claude/wonderful-babbage-rx4q7m
+```
+
+2. מתקינים חבילות:
 
 ```bash
 npm install
 ```
 
+3. מפעילים את Supabase מקומית. הפעם הראשונה לוקחת כמה דקות, כי Docker מוריד את השירותים. בסוף מודפסים `API_URL` ו-`PUBLISHABLE_KEY`:
+
 ```bash
 npx supabase start
 ```
 
-הפקודה מריצה את כל המיגרציות ומדפיסה `API_URL` ו-`PUBLISHABLE_KEY`. העתיקו את `.env.example` ל-`.env.local` ומלאו את הערכים:
+4. יוצרים קובץ `.env.local` מהדוגמה, ומכניסים לתוכו את שני הערכים מהשלב הקודם:
 
 ```bash
 cp .env.example .env.local
 ```
 
+5. מריצים את האפליקציה:
+
 ```bash
 npm run dev
 ```
 
-האפליקציה עולה בכתובת http://localhost:3000. במצב מקומי אין צורך באימות מייל. מיילים שנשלחים מופיעים ב-Mailpit בכתובת http://127.0.0.1:54324.
+6. פותחים את http://localhost:3000 בדפדפן. כדי לבדוק חברים, נרשמים עם שני משתמשים: אחד בחלון רגיל ואחד בחלון גלישה בסתר. במצב מקומי אין צורך לאשר אימייל.
+
+כדי לראות איך זה נראה בטלפון: בכלי המפתחים של Chrome (F12) לוחצים על אייקון הטלפון (Toggle device toolbar).
+
+לכיבוי בסוף:
+
+```bash
+npx supabase stop
+```
 
 ## פרויקט Supabase בענן
 
@@ -96,7 +128,7 @@ createdb squadle_test
 ```
 
 ```bash
-for f in supabase/tests/00_supabase_stub.sql supabase/migrations/*.sql supabase/tests/rules_test.sql supabase/tests/friends_test.sql; do psql -d squadle_test -f "$f"; done
+for f in supabase/tests/00_supabase_stub.sql supabase/migrations/*.sql supabase/tests/rules_test.sql supabase/tests/friends_test.sql supabase/tests/phone_search_test.sql; do psql -d squadle_test -f "$f"; done
 ```
 
 כל שורה שמסומנת `EXPECT ERR` צריכה להיכשל עם הודעת השגיאה המתאימה.

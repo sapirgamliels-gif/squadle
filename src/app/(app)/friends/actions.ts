@@ -8,6 +8,7 @@ export type SearchResult = {
   first_name: string;
   last_name: string;
   email: string | null;
+  phone: string | null;
   avatar_url: string | null;
   relation: "none" | "friends" | "sent" | "received";
   friendship_id: number | null;
@@ -19,7 +20,7 @@ function refresh() {
   revalidatePath("/", "layout");
 }
 
-/** F3: search by name or exact email */
+/** F3: search by name, exact email or full phone number */
 export async function searchUsers(query: string): Promise<SearchResult[]> {
   const q = query.trim();
   if (q.length < 2) return [];

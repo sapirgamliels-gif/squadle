@@ -4,7 +4,7 @@ import { useEffect, useState, useTransition } from "react";
 import { searchUsers, sendFriendRequest, respondToRequest, type SearchResult } from "./actions";
 import { PersonRow } from "@/components/person-row";
 
-/** F3: find people by name or email and add them */
+/** F3: find people by name, email or phone and add them */
 export function FriendSearch() {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<SearchResult[] | null>(null);
@@ -33,7 +33,7 @@ export function FriendSearch() {
             setQuery(e.target.value);
             if (e.target.value.trim().length < 2) setResults(null);
           }}
-          placeholder="Search by name or email"
+          placeholder="Name, email or phone"
           autoComplete="off"
           className="sq-field"
         />
@@ -41,10 +41,10 @@ export function FriendSearch() {
       {results && (
         <ul className="mt-2" aria-live="polite" aria-busy={searching}>
           {results.length === 0 && !searching && (
-            <li className="sq-muted py-3">No one found. Try their email, or send them an invite.</li>
+            <li className="sq-muted py-3">No one found. Try their email or phone, or send them an invite.</li>
           )}
           {results.map((r) => (
-            <PersonRow key={r.user_id} person={r} detail={r.email ?? undefined}>
+            <PersonRow key={r.user_id} person={r} detail={r.email ?? r.phone ?? undefined}>
               <ResultAction result={r} onChange={(rel) => update(r.user_id, rel)} />
             </PersonRow>
           ))}
