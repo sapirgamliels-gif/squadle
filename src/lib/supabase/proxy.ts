@@ -7,7 +7,14 @@ const PUBLIC_PATHS = ["/login", "/signup", "/auth", "/invite"];
 /** Refreshes the session token on every request and sends guests to the login screen */
 export async function updateSession(request: NextRequest) {
   let response = NextResponse.next({ request });
-  if (!isSupabaseConfigured) return response;
+  // Missing settings: explain what's missing instead of crashing
+  if (!isSupabaseConfigured) {
+    if (request.nextUrl.pathname === "/setup") return response;
+    const url = request.nextUrl.clone();
+    url.pathname = "/setup";
+    url.search = "";
+    return NextResponse.redirect(url);
+  }
 
   const supabase = createServerClient(SUPABASE_URL, SUPABASE_KEY, {
     cookies: {
