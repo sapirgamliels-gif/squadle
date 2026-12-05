@@ -59,6 +59,8 @@ export async function signUp(_prev: AuthState, formData: FormData): Promise<Auth
   if (!firstName) return { error: "Add your first name", values };
   if (!email) return { error: "Add your email", values };
   if (password.length < 6) return { error: "Your password needs at least 6 characters", values };
+  if (password !== String(formData.get("confirm_password") ?? ""))
+    return { error: "The passwords don't match", values };
 
   const supabase = await createClient();
   const { data, error } = await supabase.auth.signUp({

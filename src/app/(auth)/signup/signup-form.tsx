@@ -51,6 +51,17 @@ export function SignupForm({ next = "/" }: { next?: string }) {
         <span className="sq-muted mt-1 block">At least 6 characters</span>
       </label>
       <label className="block">
+        <span className="sq-label">Confirm password</span>
+        <input
+          name="confirm_password"
+          type="password"
+          autoComplete="new-password"
+          minLength={6}
+          required
+          className="sq-field"
+        />
+      </label>
+      <label className="block">
         <span className="sq-label">
           Phone <span className="font-normal text-muted">(optional)</span>
         </span>
