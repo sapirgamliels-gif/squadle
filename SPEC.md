@@ -68,4 +68,7 @@ Converting Overlapping Free Time into Activities:
 - Invited friends can then accept the invitation to join the newly formed activity (or leave later if their plans change).
 
 ### 3.4 Shared Albums & Activity History
-Every meetup serves as a
+Every meetup serves as a lasting memory preserved directly within the calendar.
+- Calendar Archive: Past activities remain saved on the calendar on the date they occurred, acting as an interactive timeline and history of friend group meetups.
+- Collaborative Media & Notes: Every activity initializes with an empty album. During and after the event, any user who participated in that specific activity can upload photos and write shared notes/captions into the activity's album.
+- Access Control: Only confirmed participants of the activity have permission to view and contribute to its album and notes.

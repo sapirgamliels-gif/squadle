@@ -17,14 +17,21 @@ These decisions override SPEC.md wherever the two differ.
 - The main create button says "Make a plan" / "New plan" (not "Activity").
 
 ## Authentication
-- Register and log in with phone number + password.
+(Replaces the earlier "phone number + password only" decision.)
+- Register with: first name, last name, email, phone number, password. Email and phone are both unique.
+- Log in with phone number OR email, plus password.
+- Password recovery by email (standard Supabase email auth). No internal-email workaround.
 - No SMS verification in the MVP.
+
+## Users
+- A user's name is two fields: first name and last name.
 
 ## Friends & Groups
 - Friend requests must be accepted before two users become friends.
 - Friend Groups are private lists owned by one user (e.g. "Close Friends", "Work Crew"). Group members don't see the group and don't know they are in it.
 - A group is NOT a shared space: it has no chat, no album and no activities of its own.
 - Only confirmed friends can be added to a group.
+- Friends are searched by phone number.
 
 ## Activities (plans)
 - You create a plan, not a group. A plan can start with only a title.
@@ -37,6 +44,16 @@ These decisions override SPEC.md wherever the two differ.
 - Any participant can leave an activity.
 - The host can cancel an activity. All participants are notified.
 - The album of an activity is visible only to its confirmed participants.
+- A plan opens as an overlay on top of the calendar: a bottom sheet on mobile, a centered modal with a dimmed page behind it on desktop. It has its own URL (e.g. /homepage?plan=ID) so it can be shared by link.
+- A cancelled plan is shown to its participants as cancelled (greyed out). It doesn't appear in history or albums.
+- When requesting to join, a friend can suggest a date, time or location. The host decides whether to update the plan. No voting in the MVP.
+
+## Free time
+- A user's free time slots can't overlap each other.
+
+## Overlap (heatmap)
+- Homepage calendar heatmap: by default it includes all friends whose free time I'm allowed to see. A filter above the calendar narrows it to a Friend Group or to specific friends.
+- In plan creation: after the host picks invitees, show when all of them are free.
 
 ## Notifications
 - All requests and updates (friend requests, activity invitations, join requests, cancellations) appear in a notifications panel that opens as an overlay (bell icon) on top of the current page.
@@ -57,7 +74,6 @@ Design the database as a relational model normalized to 3NF:
 - Build step by step. Before each step, propose a short plan and wait for our approval.
 - If something in the spec is unclear, ask us instead of deciding.
 
-## Still open – ask us before building these
-- Does an activity open as its own page (/activity/:id) or as an overlay on the calendar?
-- What happens to a cancelled activity on the calendar: hidden, or shown as cancelled?
-- How do people who want to join propose missing details (one proposes and the host approves, or several propose and vote)?
+## Answered questions
+- SPEC.md section 3.4 (Shared Albums & Activity History) is the last section of the spec.
+- The database is rebuilt from scratch for the new design (the cloud database holds test data only).
