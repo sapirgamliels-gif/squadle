@@ -1,30 +1,65 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { Fragment, useMemo, useRef, useState } from "react";
 import { Avatar } from "@/components/avatar";
-import { colorForId } from "@/lib/brand";
-import { fromMinutes, hhmm, minutes, todayIL } from "@/lib/calendar";
-import { overlapWindows, type OverlapWindow } from "@/lib/overlap";
+import { fromMinutes, minutes, todayIL, WEEKDAYS, type Ymd } from "@/lib/calendar";
 import type { Availability, PlanDetail } from "@/lib/plans";
 import type { Person } from "@/lib/types";
-import { addAvailability, pickTime, removeAvailability, type PlanResult } from "./plan-actions";
+import { fillFromCalendar, paintAvailability, pickTime, type PlanResult } from "./plan-actions";
 
 type Run = (a: () => Promise<PlanResult>, after?: () => void) => void;
-type Option = OverlapWindow & { date: string };
+/** Whole hours on one day: from–to (to is exclusive, 24 = midnight) */
+type Range = { date: Ymd; from: number; to: number };
+type Paint = Range & { free: boolean };
+type Mode = "everyone" | "mine";
+type Who = { free: Person[]; partly: { person: Person; marks: Availability[] }[] };
 
-const ALL_DAY = { start: "00:00", end: "24:00" };
-const isAllDay = (start: string, end: string) => hhmm(start) === "00:00" && hhmm(end) === "24:00";
-const range = (start: string, end: string) => (isAllDay(start, end) ? "All day" : `${hhmm(start)}–${hhmm(end)}`);
-/** "Fri 12 Dec" */
-const shortDay = (date: string) =>
-  new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }).format(
-    new Date(`${date}T00:00:00Z`),
-  );
+/** The grid shows a row per hour, 07:00 to midnight ("All day" still covers the whole day) */
+const FIRST = 7;
+const HOURS = Array.from({ length: 24 - FIRST }, (_, i) => FIRST + i);
+const WEEKS_AHEAD = 12;
+const EMPTY = "#F1F4FB";
+
+const toDate = (d: Ymd) => new Date(`${d}T00:00:00Z`);
+const addDays = (d: Ymd, n: number): Ymd => {
+  const x = toDate(d);
+  x.setUTCDate(x.getUTCDate() + n);
+  return x.toISOString().slice(0, 10);
+};
+const sundayOf = (d: Ymd) => addDays(d, -toDate(d).getUTCDay());
+const fmt = (d: Ymd, o: Intl.DateTimeFormatOptions) =>
+  new Intl.DateTimeFormat("en-GB", { ...o, timeZone: "UTC" }).format(toDate(d));
+const shortDay = (d: Ymd) => fmt(d, { weekday: "short", day: "numeric", month: "short" });
+const hourLabel = (h: number) => fromMinutes(h * 60);
+
+/** Do these marks (one person, one day) cover start–end (minutes) without a gap? */
+function covers(marks: { start_time: string; end_time: string }[], start: number, end: number) {
+  let at = start;
+  for (const m of [...marks].sort((a, b) => minutes(a.start_time) - minutes(b.start_time))) {
+    if (minutes(m.start_time) > at) break;
+    at = Math.max(at, minutes(m.end_time));
+    if (at >= end) return true;
+  }
+  return at >= end;
+}
+const touches = (marks: Availability[], start: number, end: number) =>
+  marks.some((m) => minutes(m.start_time) < end && minutes(m.end_time) > start);
+
+function whoIsFree(members: Map<string, Person>, byPersonDay: Map<string, Availability[]>, r: Range): Who {
+  const who: Who = { free: [], partly: [] };
+  for (const p of members.values()) {
+    const day = byPersonDay.get(`${p.user_id}|${r.date}`) ?? [];
+    if (covers(day, r.from * 60, r.to * 60)) who.free.push(p);
+    else if (touches(day, r.from * 60, r.to * 60)) who.partly.push({ person: p, marks: day });
+  }
+  return who;
+}
 
 /**
- * DECISIONS "Finding a time": everyone in the plan marks when they're free; the plan shows
- * everyone's marks on a timeline with the overlap highlighted, the best options and who
- * hasn't marked; the host picks the date and exact start time with one tap.
+ * DECISIONS "Finding a time": a week grid, days as columns and hours as rows. Each hour is
+ * shaded by how many people in the plan are free (a heatmap); tap it to see who. People mark
+ * their own free time by dragging on the same grid, or tap a day for all day. The host taps
+ * or drags to pick, then sets the exact start time. Swipe or the arrows move between weeks.
  */
 export function FindATime({
   plan,
@@ -39,83 +74,316 @@ export function FindATime({
   run: Run;
   onSetDirectly: () => void;
 }) {
+  const today = todayIL();
+  // On a Saturday this week has only today left: open on next week (still reachable with ‹)
+  const thisWeek = sundayOf(today);
+  const startWeek = toDate(today).getUTCDay() === 6 ? addDays(thisWeek, 7) : thisWeek;
+  const lastWeek = addDays(thisWeek, WEEKS_AHEAD * 7);
+
   // Everyone in the plan right now: the host, confirmed and invited people
   const members = useMemo(() => {
     const byId = new Map<string, Person>();
     for (const p of [...plan.confirmed, ...plan.invited]) byId.set(p.user_id, p);
     return byId;
   }, [plan.confirmed, plan.invited]);
+  const total = members.size;
 
   // Only marks of people still in the plan count
   const marks = useMemo(() => plan.availability.filter((a) => members.has(a.user_id)), [plan.availability, members]);
-  const dates = useMemo(() => [...new Set(marks.map((m) => m.avail_date))].sort(), [marks]);
-
-  const options = useMemo(() => {
-    const everyone = new Set(members.keys());
-    const all: Option[] = [];
-    for (const date of dates) {
-      const day = marks
-        .filter((m) => m.avail_date === date)
-        .map((m) => ({ owner_id: m.user_id, slot_date: date, start_time: m.start_time, end_time: m.end_time }));
-      for (const w of overlapWindows(day, everyone, 1)) all.push({ ...w, date });
+  const byPersonDay = useMemo(() => {
+    const map = new Map<string, Availability[]>();
+    for (const m of marks) {
+      const key = `${m.user_id}|${m.avail_date}`;
+      map.set(key, [...(map.get(key) ?? []), m]);
     }
-    return all;
-  }, [dates, marks, members]);
-
-  const best = useMemo(() => {
-    const top = Math.max(0, ...options.map((o) => o.people.length));
-    const pool = options.filter((o) => o.people.length >= Math.min(2, top));
-    return pool
-      .sort(
-        (a, b) =>
-          b.people.length - a.people.length ||
-          minutes(b.end) - minutes(b.start) - (minutes(a.end) - minutes(a.start)) ||
-          a.date.localeCompare(b.date) ||
-          a.start.localeCompare(b.start),
-      )
-      .slice(0, 3);
-  }, [options]);
-
+    return map;
+  }, [marks]);
   const marked = new Set(marks.map((m) => m.user_id));
   const notYet = [...members.values()].filter((p) => !marked.has(p.user_id));
-  const total = members.size;
+
+  // Start on the first week with marks (or this week)
+  const [week, setWeek] = useState<Ymd>(() => {
+    const first = marks.map((m) => m.avail_date).filter((d) => d >= today).sort()[0];
+    return first ? sundayOf(first) : startWeek;
+  });
+  const [mode, setMode] = useState<Mode>(() => (plan.isHost || marked.has(me) ? "everyone" : "mine"));
+  const [sheet, setSheet] = useState<Range | null>(null);
+  const days = useMemo(() => Array.from({ length: 7 }, (_, i) => addDays(week, i)), [week]);
+  const go = (delta: number) =>
+    setWeek((w) => {
+      const next = addDays(w, delta * 7);
+      return next < thisWeek || next > lastWeek ? w : next;
+    });
+  const marksAfter = marks.some((m) => m.avail_date > days[6]);
+  const marksBefore = marks.some((m) => m.avail_date < week && m.avail_date >= today);
+
+  // How many are free in each hour this week; the best hours get a ring
+  const counts = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const d of days)
+      for (const h of HOURS) map.set(`${d}|${h}`, whoIsFree(members, byPersonDay, { date: d, from: h, to: h + 1 }).free.length);
+    return map;
+  }, [days, members, byPersonDay]);
+  const best = Math.max(0, ...counts.values());
+
+  // My paints show at once; dropped when fresh data comes back from the server
+  const [paints, setPaints] = useState<{ list: Paint[]; base: Availability[] }>({ list: [], base: plan.availability });
+  const pendingPaints = paints.base === plan.availability ? paints.list : [];
+  const myDay = (date: Ymd) => byPersonDay.get(`${me}|${date}`) ?? [];
+  const painted = (date: Ymd, h: number) => {
+    let state: boolean | null = null;
+    for (const p of pendingPaints) if (p.date === date && h >= p.from && h < p.to) state = p.free;
+    return state;
+  };
+  const isMine = (date: Ymd, h: number) => painted(date, h) ?? covers(myDay(date), h * 60, (h + 1) * 60);
+  const partlyMine = (date: Ymd, h: number) =>
+    painted(date, h) === null && !isMine(date, h) && touches(myDay(date), h * 60, (h + 1) * 60);
+  const isAllDay = (date: Ymd) => {
+    const last = [...pendingPaints].reverse().find((p) => p.date === date);
+    if (last) return last.free && last.from === 0 && last.to === 24;
+    return covers(myDay(date), 0, 1440);
+  };
+  const onMyCalendar = (date: Ymd, h: number) =>
+    covers(plan.mySlots.filter((s) => s.slot_date === date), h * 60, (h + 1) * 60);
+
+  const paint = (p: Paint) => {
+    setPaints((cur) => ({ list: [...(cur.base === plan.availability ? cur.list : []), p], base: plan.availability }));
+    run(async () => {
+      const res = await paintAvailability(plan.plan_id, p.date, hourLabel(p.from), hourLabel(p.to), p.free);
+      if (!res.ok) setPaints({ list: [], base: plan.availability });
+      return res;
+    });
+  };
+
+  // ------------------------------------------------------------ touch and mouse
+  // Tap = one hour. Drag up or down = a range on that day. Swipe sideways = another week.
+  const grid = useRef<HTMLDivElement>(null);
+  const gesture = useRef<{ x: number; y: number; cell: Range | null; kind: "tap" | "drag" | "swipe" } | null>(null);
+  const [drag, setDrag] = useState<Paint | null>(null);
+  const canDrag = mode === "mine" || plan.isHost;
+
+  const hourAt = (x: number, y: number) => {
+    const el = document.elementFromPoint(x, y)?.closest<HTMLElement>("[data-h]");
+    return el ? Number(el.dataset.h) : null;
+  };
+  const onPointerDown = (e: React.PointerEvent) => {
+    if (e.button !== 0) return;
+    const hit = (e.target as HTMLElement).closest<HTMLElement>("[data-date]");
+    const date = hit?.dataset.date;
+    const cell = hit && date && date >= today ? { date, from: Number(hit.dataset.h), to: Number(hit.dataset.h) + 1 } : null;
+    gesture.current = { x: e.clientX, y: e.clientY, cell, kind: "tap" };
+    if (cell && canDrag) {
+      grid.current?.setPointerCapture(e.pointerId);
+      setDrag({ ...cell, free: !isMine(cell.date, cell.from) });
+    }
+  };
+  const onPointerMove = (e: React.PointerEvent) => {
+    const g = gesture.current;
+    if (!g) return;
+    const dx = e.clientX - g.x;
+    const dy = e.clientY - g.y;
+    if (g.kind === "tap") {
+      if (Math.abs(dx) > 28 && Math.abs(dx) > 1.5 * Math.abs(dy)) {
+        g.kind = "swipe";
+        setDrag(null);
+      } else if (canDrag && g.cell && Math.abs(dy) > 8) g.kind = "drag";
+    }
+    if (g.kind === "drag" && g.cell) {
+      const h = hourAt(e.clientX, e.clientY);
+      const start = g.cell.from;
+      if (h !== null) setDrag((d) => d && { ...d, from: Math.min(start, h), to: Math.max(start, h) + 1 });
+    }
+  };
+  const onPointerUp = (e: React.PointerEvent) => {
+    const g = gesture.current;
+    const d = drag;
+    gesture.current = null;
+    setDrag(null);
+    if (!g) return;
+    if (g.kind === "swipe") return go(e.clientX < g.x ? 1 : -1);
+    if (!g.cell) return;
+    const range = g.kind === "drag" && d ? d : g.cell;
+    if (mode === "mine") paint({ date: range.date, from: range.from, to: range.to, free: d?.free ?? !isMine(range.date, range.from) });
+    else setSheet({ date: range.date, from: range.from, to: range.to });
+  };
+  const onPointerCancel = () => {
+    gesture.current = null;
+    setDrag(null);
+  };
+
+  const steps = Math.max(1, Math.min(total, 5));
+  const legend = Array.from({ length: steps }, (_, i) => (i + 1) / steps);
+  const calendarThisWeek = plan.mySlots.some((s) => s.slot_date >= days[0] && s.slot_date <= days[6] && s.slot_date >= today);
 
   return (
-    <section className="space-y-4" aria-labelledby="find-a-time">
+    <section className="space-y-3" aria-labelledby="find-a-time">
       <div>
         <h3 id="find-a-time" className="sq-card-title">Find a time</h3>
         <p className="sq-muted">
           {plan.isHost
-            ? "Everyone marks when they're free. Then you pick the time."
+            ? "Everyone marks when they're free. Tap or drag on the grid to pick the time."
             : `Mark when you're free. ${plan.host.first_name} picks the time.`}
         </p>
       </div>
 
-      {best.length > 0 && (
-        <div className="space-y-2">
-          <p className="font-bold">Best options</p>
-          <ul className="space-y-2">
-            {best.map((o) => (
-              <BestOption key={`${o.date}-${o.start}`} option={o} total={total} members={members} isHost={plan.isHost} planId={plan.plan_id} pending={pending} run={run} />
-            ))}
-          </ul>
-        </div>
-      )}
+      <div className="flex rounded-full bg-white p-1" role="tablist" aria-label="Show">
+        {(
+          [
+            ["everyone", `Everyone · ${marked.size}/${total} marked`],
+            ["mine", "My times"],
+          ] as const
+        ).map(([value, label]) => (
+          <button
+            key={value}
+            type="button"
+            role="tab"
+            aria-selected={mode === value}
+            onClick={() => setMode(value)}
+            className={`flex-1 rounded-full px-3 py-2 text-[14px] font-bold transition-colors ${
+              mode === value ? "bg-navy text-white" : "text-muted"
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
 
-      {dates.length > 0 && (
-        <div className="space-y-3" aria-label="Everyone's free time">
-          {dates.map((date) => (
-            <DayTimeline
-              key={date}
-              date={date}
-              marks={marks.filter((m) => m.avail_date === date)}
-              windows={options.filter((o) => o.date === date)}
-              members={members}
-              total={total}
-              me={me}
-            />
+      <div className="rounded-3xl bg-white p-2 pb-3 select-none">
+        <div className="mb-1 flex touch-pan-y items-center justify-between px-1">
+          <button
+            type="button"
+            aria-label="Previous week"
+            disabled={week <= thisWeek}
+            onClick={() => go(-1)}
+            className="relative flex size-10 items-center justify-center rounded-full text-[22px] font-bold hover:bg-sky disabled:opacity-25"
+          >
+            ‹{marksBefore && <Dot />}
+          </button>
+          <p className="font-bold" aria-live="polite">
+            {fmt(days[0], { day: "numeric", month: "short" })} – {fmt(days[6], { day: "numeric", month: "short" })}
+          </p>
+          <button
+            type="button"
+            aria-label="Next week"
+            disabled={week >= lastWeek}
+            onClick={() => go(1)}
+            className="relative flex size-10 items-center justify-center rounded-full text-[22px] font-bold hover:bg-sky disabled:opacity-25"
+          >
+            ›{marksAfter && <Dot />}
+          </button>
+        </div>
+
+        <div
+          ref={grid}
+          role="grid"
+          aria-label={mode === "mine" ? "Your free time this week" : "Who's free this week"}
+          className="grid grid-cols-[1.75rem_repeat(7,minmax(0,1fr))] gap-[3px]"
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={onPointerUp}
+          onPointerCancel={onPointerCancel}
+        >
+          <span />
+          {days.map((d) => {
+            const past = d < today;
+            const allDay = mode === "mine" && !past && isAllDay(d);
+            return (
+              <button
+                key={d}
+                type="button"
+                disabled={past || mode !== "mine" || pending}
+                aria-label={mode === "mine" ? `${shortDay(d)}: ${allDay ? "clear the day" : "free all day"}` : shortDay(d)}
+                aria-pressed={mode === "mine" ? allDay : undefined}
+                onClick={() => paint({ date: d, from: 0, to: 24, free: !allDay })}
+                className={`flex touch-pan-y flex-col items-center rounded-xl py-1 text-[11px] leading-tight font-semibold disabled:cursor-default ${
+                  allDay ? "bg-blue text-white" : past ? "text-muted/40" : "text-muted"
+                } ${mode === "mine" && !past && !allDay ? "bg-sky/60" : ""}`}
+              >
+                {WEEKDAYS[toDate(d).getUTCDay()]}
+                <span
+                  className={`mt-0.5 flex size-6 items-center justify-center rounded-full text-[14px] font-bold ${
+                    d === today && !allDay ? "bg-blue text-white" : allDay ? "" : past ? "" : "text-navy"
+                  }`}
+                >
+                  {toDate(d).getUTCDate()}
+                </span>
+              </button>
+            );
+          })}
+
+          {HOURS.map((h) => (
+            <Fragment key={h}>
+              <span className="-mt-1.5 touch-pan-y pr-1 text-right text-[10px] font-semibold text-muted" aria-hidden="true">
+                {String(h).padStart(2, "0")}
+              </span>
+              {days.map((d) => {
+                const past = d < today;
+                const n = counts.get(`${d}|${h}`) ?? 0;
+                const inDrag = drag && drag.date === d && h >= drag.from && h < drag.to;
+                let bg = EMPTY;
+                let cls = "";
+                if (past) bg = `repeating-linear-gradient(45deg, ${EMPTY} 0 4px, #fff 4px 8px)`;
+                else if (mode === "everyone") {
+                  if (n > 0) {
+                    const ratio = n / Math.max(total, 1);
+                    bg = `rgba(18, 184, 134, ${0.18 + 0.82 * ratio})`;
+                    cls = ratio > 0.55 ? "text-white" : "text-navy";
+                  }
+                  if (n === best && best >= 2) cls += " ring-2 ring-inset ring-navy";
+                  if (inDrag) cls += " !ring-[3px] !ring-inset !ring-blue";
+                } else {
+                  if (inDrag) bg = drag.free ? "var(--sq-blue)" : EMPTY;
+                  else if (isMine(d, h)) bg = "var(--sq-blue)";
+                  else if (partlyMine(d, h)) bg = `linear-gradient(180deg, var(--sq-blue) 0 50%, ${EMPTY} 50%)`;
+                  else if (onMyCalendar(d, h)) cls = "outline-2 outline-dashed -outline-offset-2 outline-green";
+                  if (inDrag) cls += " ring-2 ring-inset ring-navy";
+                }
+                return (
+                  <span
+                    key={d}
+                    role="gridcell"
+                    data-date={past ? undefined : d}
+                    data-h={h}
+                    aria-label={`${shortDay(d)} ${hourLabel(h)}: ${
+                      mode === "mine" ? (isMine(d, h) ? "you're free" : "not marked") : `${n} of ${total} free`
+                    }`}
+                    className={`flex h-[30px] items-center justify-center rounded-md text-[11px] font-bold transition-colors ${cls} ${
+                      past ? "" : canDrag ? "cursor-pointer touch-none" : "cursor-pointer touch-pan-y"
+                    }`}
+                    style={{ background: bg }}
+                  >
+                    {mode === "everyone" && !past && n > 0 ? n : ""}
+                  </span>
+                );
+              })}
+            </Fragment>
           ))}
         </div>
+
+        {mode === "everyone" ? (
+          <div className="mt-3 flex items-center justify-center gap-1.5 text-[12px] font-semibold text-muted" aria-hidden="true">
+            <span className="mr-1">Fewer</span>
+            {legend.map((ratio) => (
+              <span key={ratio} className="size-4 rounded" style={{ background: `rgba(18, 184, 134, ${0.18 + 0.82 * ratio})` }} />
+            ))}
+            <span className="ml-1">More free</span>
+          </div>
+        ) : (
+          <p className="mt-3 px-1 text-center text-[13px] font-semibold text-muted">
+            Drag over the hours you&apos;re free. Tap a day for all day.
+          </p>
+        )}
+      </div>
+
+      {mode === "mine" && calendarThisWeek && (
+        <button
+          type="button"
+          className="sq-btn sq-btn--secondary"
+          disabled={pending}
+          onClick={() => run(() => fillFromCalendar(plan.plan_id, days))}
+        >
+          Add my free time from my calendar
+        </button>
       )}
 
       {notYet.length > 0 && (
@@ -130,314 +398,144 @@ export function FindATime({
         </div>
       )}
 
-      <MyMarks plan={plan} me={me} pending={pending} run={run} />
-
       {plan.isHost && (
         <button type="button" className="sq-muted font-semibold hover:underline" onClick={onSetDirectly}>
           Or set the date yourself
         </button>
       )}
+
+      {sheet && (
+        <TimeSheet
+          key={`${sheet.date}-${sheet.from}-${sheet.to}`}
+          range={sheet}
+          total={total}
+          who={whoIsFree(members, byPersonDay, sheet)}
+          me={me}
+          isHost={plan.isHost}
+          pending={pending}
+          onClose={() => setSheet(null)}
+          onPick={(time) => run(() => pickTime(plan.plan_id, sheet.date, time), () => setSheet(null))}
+        />
+      )}
     </section>
   );
 }
 
-function BestOption({
-  option,
-  total,
-  members,
-  isHost,
-  planId,
-  pending,
-  run,
-}: {
-  option: Option;
-  total: number;
-  members: Map<string, Person>;
-  isHost: boolean;
-  planId: number;
-  pending: boolean;
-  run: Run;
-}) {
-  const [picking, setPicking] = useState(false);
-  // The last start that still leaves time in the window (and never 24:00)
-  const latest = fromMinutes(Math.min(minutes(option.end) - 15, 23 * 60 + 45));
-  const [time, setTime] = useState(option.start === "00:00" && option.end === "24:00" ? "19:00" : option.start);
-  const inside = time >= option.start && time <= latest;
-  const people = option.people.map((id) => members.get(id)).filter((p): p is Person => !!p);
-
-  return (
-    <li className="rounded-2xl bg-white p-3">
-      <div className="flex items-center gap-3">
-        <div className="min-w-0 flex-1">
-          <p className="font-bold">
-            {shortDay(option.date)} · {range(option.start, option.end)}
-          </p>
-          <p className="sq-muted">
-            {option.people.length} of {total} free: {people.map((p) => p.first_name).join(", ")}
-          </p>
-        </div>
-        {isHost && !picking && (
-          <button type="button" className="sq-btn sq-btn--sm sq-btn--primary" onClick={() => setPicking(true)}>
-            Pick
-          </button>
-        )}
-      </div>
-      {picking && (
-        <form
-          className="mt-3 flex flex-wrap items-end gap-2 border-t border-sky pt-3"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (inside) run(() => pickTime(planId, option.date, time));
-          }}
-        >
-          <label className="block">
-            <span className="sq-label">Starts at</span>
-            <input
-              type="time"
-              step={900}
-              min={option.start}
-              max={latest}
-              value={time}
-              onChange={(e) => setTime(e.target.value)}
-              className="sq-field !w-36"
-              required
-            />
-          </label>
-          <button type="submit" className="sq-btn sq-btn--sm sq-btn--confirm" disabled={pending || !inside}>
-            Set {shortDay(option.date)}, {time}
-          </button>
-          <button type="button" className="sq-muted px-2 py-2 font-semibold hover:underline" onClick={() => setPicking(false)}>
-            Cancel
-          </button>
-          {!inside && <p className="sq-muted w-full">Pick a time between {option.start} and {latest}.</p>}
-        </form>
-      )}
-    </li>
-  );
+function Dot() {
+  return <span className="absolute top-1.5 right-1.5 size-2 rounded-full bg-pink" title="Marks that week" />;
 }
 
-/** One day: a row per person over a shared time axis, and an "everyone" row with the overlap */
-function DayTimeline({
-  date,
-  marks,
-  windows,
-  members,
+/** The hours I tapped: who's free; the host sets the exact start time */
+function TimeSheet({
+  range,
   total,
+  who,
   me,
+  isHost,
+  pending,
+  onClose,
+  onPick,
 }: {
-  date: string;
-  marks: Availability[];
-  windows: OverlapWindow[];
-  members: Map<string, Person>;
+  range: Range;
   total: number;
+  who: Who;
   me: string;
+  isHost: boolean;
+  pending: boolean;
+  onClose: () => void;
+  onPick: (time: string) => void;
 }) {
-  // The day's axis: from the earliest start to the latest end, whole hours, at least 4 hours
-  let from = Math.floor(Math.min(...marks.map((m) => minutes(m.start_time))) / 60);
-  let to = Math.ceil(Math.max(...marks.map((m) => minutes(m.end_time))) / 60);
-  if (to - from < 4) {
-    to = Math.min(24, from + 4);
-    from = Math.max(0, to - 4);
-  }
-  const span = (to - from) * 60;
-  const pos = (t: string) => ((minutes(t) - from * 60) / span) * 100;
-  const step = to - from <= 8 ? 1 : to - from <= 16 ? 2 : 4;
-  const ticks = [];
-  for (let h = from; h <= to; h += step) ticks.push(h);
-  const top = Math.max(0, ...windows.map((w) => w.people.length));
-
-  const people = [...new Set(marks.map((m) => m.user_id))]
-    .map((id) => members.get(id))
-    .filter((p): p is Person => !!p)
-    .sort((a, b) => (a.user_id === me ? -1 : b.user_id === me ? 1 : a.first_name.localeCompare(b.first_name)));
+  const start = range.from * 60;
+  const latest = Math.min(range.to * 60 - 15, 23 * 60 + 45);
+  const [time, setTime] = useState(fromMinutes(start));
+  const inside = minutes(time) >= start && minutes(time) <= latest;
+  const name = (p: Person) => (p.user_id === me ? "You" : p.first_name);
+  const busy = total - who.free.length - who.partly.length;
 
   return (
-    <div className="sq-card space-y-1.5 !p-3">
-      <p className="font-bold">{shortDay(date)}</p>
-      {/* Time axis */}
-      <div className="flex items-end gap-2">
-        <span className="w-16 shrink-0" />
-        <div className="relative h-4 flex-1">
-          {ticks.map((h) => (
-            <span
-              key={h}
-              className="absolute -translate-x-1/2 text-[11px] font-semibold text-muted first:translate-x-0 last:-translate-x-full"
-              style={{ left: `${((h - from) / (to - from)) * 100}%` }}
-            >
-              {String(h % 24).padStart(2, "0")}
-            </span>
-          ))}
-        </div>
-      </div>
-      {/* Everyone: how many are free when; the best moments ringed */}
-      <div className="flex items-center gap-2">
-        <span className="w-16 shrink-0 text-[13px] font-bold">Together</span>
-        <Track label={`Overlap on ${shortDay(date)}`}>
-          {windows.map((w) => (
-            <span
-              key={w.start}
-              title={`${range(w.start, w.end)}: ${w.people.length} of ${total} free`}
-              className={`absolute inset-y-0 flex items-center justify-center text-[12px] font-bold ${
-                w.people.length === top && top > 1 ? "ring-2 ring-inset ring-navy" : ""
-              }`}
-              style={{
-                left: `${pos(w.start)}%`,
-                width: `${pos(w.end) - pos(w.start)}%`,
-                background: `rgba(18, 184, 134, ${0.25 + 0.75 * (w.people.length / Math.max(total, 1))})`,
-              }}
-            >
-              {w.people.length}
-            </span>
-          ))}
-        </Track>
-      </div>
-      {people.map((p) => {
-        const color = colorForId(p.user_id);
-        return (
-          <div key={p.user_id} className="flex items-center gap-2">
-            <span className="flex w-16 shrink-0 items-center gap-1 text-[13px] font-semibold">
-              <Avatar user={p} size={18} />
-              <span className="truncate">{p.user_id === me ? "You" : p.first_name}</span>
-            </span>
-            <Track label={`${p.first_name}'s free time`}>
-              {marks
-                .filter((m) => m.user_id === p.user_id)
-                .map((m) => (
-                  <span
-                    key={m.availability_id}
-                    title={range(m.start_time, m.end_time)}
-                    className="absolute inset-y-1 rounded-md"
-                    style={{ left: `${pos(m.start_time)}%`, width: `${pos(m.end_time) - pos(m.start_time)}%`, background: color.bg }}
-                  />
-                ))}
-            </Track>
+    <div className="fixed inset-0 z-50 flex items-end justify-center" role="dialog" aria-modal="true" aria-labelledby="time-sheet">
+      <button type="button" aria-label="Close" className="absolute inset-0 bg-navy/40" onClick={onClose} />
+      <div className="sq-sheet relative w-full max-w-md space-y-3 rounded-t-3xl bg-white p-5 pb-8 shadow-2xl">
+        <span className="mx-auto block h-1.5 w-10 rounded-full bg-sky" aria-hidden="true" />
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <p id="time-sheet" className="text-[19px] font-extrabold">
+              {shortDay(range.date)} · {hourLabel(range.from)}–{hourLabel(range.to)}
+            </p>
+            <p className="sq-muted">
+              {who.free.length} of {total} free the whole time
+            </p>
           </div>
-        );
-      })}
-    </div>
-  );
-}
+          <button
+            type="button"
+            aria-label="Close"
+            onClick={onClose}
+            className="flex size-9 shrink-0 items-center justify-center rounded-full bg-sky font-bold"
+          >
+            ×
+          </button>
+        </div>
 
-function Track({ children, label }: { children: React.ReactNode; label: string }) {
-  return (
-    <div className="relative h-7 flex-1 overflow-hidden rounded-lg bg-sky" aria-label={label}>
-      {children}
-    </div>
-  );
-}
-
-/** My marks: add a window or the whole day, take my free time from the calendar, remove */
-function MyMarks({ plan, me, pending, run }: { plan: PlanDetail; me: string; pending: boolean; run: Run }) {
-  const mine = plan.availability.filter((a) => a.user_id === me);
-  const [date, setDate] = useState("");
-  const [allDay, setAllDay] = useState(false);
-  const [start, setStart] = useState("18:00");
-  const [end, setEnd] = useState("22:00");
-  const [open, setOpen] = useState(mine.length === 0);
-
-  // Free time on my calendar that isn't marked here yet (DECISIONS: offered as suggestions to confirm)
-  const fromCalendar = plan.mySlots.filter(
-    (s) =>
-      !mine.some(
-        (m) => m.avail_date === s.slot_date && minutes(m.start_time) < minutes(s.end_time) && minutes(m.end_time) > minutes(s.start_time),
-      ),
-  );
-
-  return (
-    <div className="space-y-3 rounded-2xl bg-white p-3">
-      <p className="font-bold">When are you free?</p>
-
-      {mine.length > 0 && (
-        <ul className="flex flex-wrap gap-1.5">
-          {mine.map((m) => (
-            <li key={m.availability_id} className="flex items-center gap-1 rounded-full bg-lavender py-1 pr-1.5 pl-3 text-[14px] font-semibold">
-              {shortDay(m.avail_date)} · {range(m.start_time, m.end_time)}
-              <button
-                type="button"
-                aria-label={`Remove ${shortDay(m.avail_date)} ${range(m.start_time, m.end_time)}`}
-                className="flex size-6 items-center justify-center rounded-full hover:bg-white"
-                disabled={pending}
-                onClick={() => run(() => removeAvailability(m.availability_id))}
-              >
-                ×
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-
-      {fromCalendar.length > 0 && (
-        <div className="space-y-1.5">
-          <p className="sq-muted font-semibold">From your calendar</p>
-          <ul className="flex flex-wrap gap-1.5">
-            {fromCalendar.slice(0, 6).map((s) => (
-              <li key={`${s.slot_date}-${s.start_time}`}>
-                <button
-                  type="button"
-                  disabled={pending}
-                  className="rounded-full border-2 border-dashed border-green px-3 py-1 text-[14px] font-semibold hover:bg-[#E3F8F1]"
-                  onClick={() => run(() => addAvailability(plan.plan_id, s.slot_date, hhmm(s.start_time), hhmm(s.end_time)))}
-                >
-                  + {shortDay(s.slot_date)} · {range(s.start_time, s.end_time)}
-                </button>
+        {who.free.length > 0 && (
+          <ul className="flex flex-wrap gap-1.5" aria-label="Free">
+            {who.free.map((p) => (
+              <li key={p.user_id} className="flex items-center gap-1 rounded-full bg-[#E3F8F1] py-0.5 pr-2.5 pl-0.5 text-[14px] font-semibold">
+                <Avatar user={p} size={22} />
+                {name(p)}
               </li>
             ))}
           </ul>
-        </div>
-      )}
-
-      {open ? (
-        <form
-          className="space-y-2"
-          onSubmit={(e) => {
-            e.preventDefault();
-            const t = allDay ? ALL_DAY : { start, end };
-            run(() => addAvailability(plan.plan_id, date, t.start, t.end), () => setDate(""));
-          }}
-        >
-          <div className="flex flex-wrap items-end gap-2">
-            <label className="block">
-              <span className="sq-label">Date</span>
-              <input type="date" min={todayIL()} value={date} onChange={(e) => setDate(e.target.value)} required className="sq-field !w-44" />
-            </label>
-            <div className="flex rounded-full bg-sky p-1" role="group" aria-label="How long">
-              {[
-                { label: "Time window", value: false },
-                { label: "All day", value: true },
-              ].map((o) => (
-                <button
-                  key={o.label}
-                  type="button"
-                  aria-pressed={allDay === o.value}
-                  onClick={() => setAllDay(o.value)}
-                  className={`rounded-full px-3 py-1.5 text-[14px] font-semibold ${allDay === o.value ? "bg-white shadow-sm" : "text-muted"}`}
-                >
-                  {o.label}
-                </button>
+        )}
+        {who.partly.length > 0 && (
+          <div className="space-y-1">
+            <p className="sq-muted font-semibold">Free for part of it</p>
+            <ul className="space-y-1">
+              {who.partly.map(({ person, marks }) => (
+                <li key={person.user_id} className="flex items-center gap-2 text-[14px] font-semibold">
+                  <Avatar user={person} size={22} />
+                  {name(person)}
+                  <span className="text-muted">
+                    {marks.map((m) => `${fromMinutes(minutes(m.start_time))}–${fromMinutes(minutes(m.end_time))}`).join(", ")}
+                  </span>
+                </li>
               ))}
-            </div>
+            </ul>
           </div>
-          {!allDay && (
-            <div className="grid grid-cols-2 gap-2">
-              <label className="block">
-                <span className="sq-label">From</span>
-                <input type="time" step={900} value={start} onChange={(e) => setStart(e.target.value)} required className="sq-field" />
-              </label>
-              <label className="block">
-                <span className="sq-label">To</span>
-                <input type="time" step={900} value={end} onChange={(e) => setEnd(e.target.value)} required className="sq-field" />
-              </label>
-            </div>
-          )}
-          <button type="submit" className="sq-btn sq-btn--secondary" disabled={pending || !date}>
-            Add
-          </button>
-        </form>
-      ) : (
-        <button type="button" className="font-semibold text-blue hover:underline" onClick={() => setOpen(true)}>
-          + Add another time
-        </button>
-      )}
+        )}
+        {busy > 0 && <p className="sq-muted">{busy} not free or haven&apos;t marked</p>}
+
+        {isHost && (
+          <form
+            className="space-y-2 border-t border-sky pt-3"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (inside) onPick(time);
+            }}
+          >
+            <label className="block">
+              <span className="sq-label">Starts at</span>
+              <input
+                type="time"
+                step={900}
+                min={fromMinutes(start)}
+                max={fromMinutes(latest)}
+                value={time}
+                onChange={(e) => setTime(e.target.value)}
+                className="sq-field"
+                required
+              />
+            </label>
+            {!inside && (
+              <p className="sq-muted">
+                Pick a time between {fromMinutes(start)} and {fromMinutes(latest)}.
+              </p>
+            )}
+            <button type="submit" className="sq-btn sq-btn--confirm" disabled={pending || !inside}>
+              Set {shortDay(range.date)}, {time}
+            </button>
+          </form>
+        )}
+      </div>
     </div>
   );
 }

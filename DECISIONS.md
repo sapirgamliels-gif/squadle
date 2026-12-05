@@ -63,19 +63,24 @@ These decisions override SPEC.md wherever the two differ.
 - Happens after the plan is created. A plan without a date shows a "Find a time" section.
 - Everyone in the plan (the host, invitees and confirmed participants) can mark the dates and time windows they're free for this plan, and change their marks until the host decides. "All day" is a quick choice besides a time window.
 - Dates must be today or later. This is enforced when a mark is added (insert logic / RLS), not by a CHECK constraint on the current date.
-- My free time slots on the calendar are offered as suggested marks, which I confirm.
-- The plan shows the overlap: for each date and time, how many people are free and who, with the best options at the top. It also shows who hasn't marked yet. The overlap is computed, not stored.
-- Everyone's marks are shown as a calendar/timeline view inside the plan (not just a list), with the overlap highlighted. Everyone in the plan sees it update live.
-- The host picks the final date and time with one tap on a window, and chooses the exact start time within that window: the plan gets that date and time, marking closes, and everyone in the plan is notified.
+- It looks and feels like a calendar: a week grid, days as columns and hours as rows (07:00–24:00, one row per hour). Swipe or the arrows move between weeks (up to 12 weeks ahead). On a Saturday it opens on next week. A dot on an arrow means there are marks that way.
+- "Everyone" view: each hour is shaded by how many people in the plan are free for the whole hour (a heatmap), and the best hours are ringed. Tapping an hour, or dragging over several on one day, opens a small sheet with who's free the whole time and who's free for part of it. It also shows who hasn't marked yet. The overlap is computed, not stored, and updates live.
+- "My times" view: I mark my own free time by dragging on the same grid (dragging from a free hour clears instead). Tapping a day's header marks or clears the whole day ("All day" = 00:00–24:00). Touching or overlapping marks are merged, and clearing the middle of a mark splits it. My calendar's free time shows as a dashed outline, and "Add my free time from my calendar" marks the visible week's slots.
+- The host picks by tapping or dragging on the grid; the sheet then asks for the exact start time within those hours: the plan gets that date and time, marking closes, and everyone in the plan is notified.
 - Only the host is notified when someone marks their availability (once per person). The others see the marks live inside the plan.
 - The host can still set the date directly at any time, without waiting for marks. Marking is open only while the plan has no date.
 
 ## Location suggestions (when a plan has no location yet)
 - Anyone in the plan (host, invitees, participants) can suggest a location. Suggestions appear as a list inside the plan, with who suggested each one.
-- The host picks one with one tap: it becomes the plan's location, and everyone in the plan is notified.
-- The host can also set the location directly at any time.
-- Or the host taps "Send a poll" to let the people in the plan choose from the suggestions (at least 2). Each person votes once and can change their vote while the poll is open. Everyone sees the vote counts. The host closes the poll by picking the final location (usually the top one).
-- Everyone in the plan is notified when a poll opens and when the location is set. Only the host is notified of new suggestions.
+- The host has two separate paths:
+  - **Decide:** the host sets the location directly (types it, or picks one of the suggestions). No poll. Everyone in the plan is notified.
+  - **Send a poll** (at least 2 suggestions): from that moment the group decides. The host votes like everyone else and can't pick or type the place. Suggestions can't be added or removed while the poll is out.
+- The poll ends when everyone in the plan (host, confirmed and invited) has voted, or when the host taps "End poll". It is also checked when someone leaves or declines.
+- The option with the most votes becomes the plan's location automatically, and everyone in the plan (the host too) is notified that the poll is over.
+- If there's a tie (including no votes at all), the poll closes and the host is notified. The host picks between the tied options only, and everyone is notified.
+- Each person has one vote and can change it until the poll ends. Everyone sees the counts live.
+- The poll feels like a "this or that" game. With 2 options, two big cards sit side by side with "VS" between them. With 3 or more, the cards are in a horizontal swipeable row. Tapping a card votes: it bounces and its vote bar fills live. My vote is clearly marked, and tapping another card moves it.
+- Everyone in the plan is notified when a poll opens. Only the host is notified of new suggestions.
 
 ## Free time
 - A user's free time slots can't overlap each other.

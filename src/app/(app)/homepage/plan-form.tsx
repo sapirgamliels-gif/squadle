@@ -36,6 +36,8 @@ export function PlanForm({
   const [date, setDate] = useState(plan?.plan_date ?? start?.date ?? "");
   const [time, setTime] = useState(plan?.start_time ? hhmm(plan.start_time) : (start?.time ?? ""));
   const [location, setLocation] = useState(plan?.location ?? "");
+  // Once a poll is out the place is the group's (DECISIONS "Location")
+  const placeLocked = plan?.poll !== undefined && plan.poll !== "none";
   const [audience, setAudience] = useState<Audience>({
     visibility: plan?.visibility ?? "all_friends",
     groupIds: plan?.audience?.groupIds ?? [],
@@ -182,10 +184,15 @@ export function PlanForm({
           onChange={(e) => setLocation(e.target.value)}
           maxLength={120}
           placeholder="Where?"
-          className="sq-field !bg-white"
+          disabled={placeLocked}
+          className="sq-field !bg-white disabled:opacity-60"
         />
       </label>
-      <p className="sq-muted -mt-2">Anything you leave open, friends who ask to join can suggest.</p>
+      <p className="sq-muted -mt-2">
+        {placeLocked
+          ? "The group is deciding the place in a poll."
+          : "Leave the date or place open and the group helps decide."}
+      </p>
 
       <AudiencePicker
         value={audience}

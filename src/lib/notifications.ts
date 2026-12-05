@@ -11,7 +11,7 @@ export type NotificationItem = {
   read: boolean;
   actor: Person | null;
   /** null when I can no longer see the plan (e.g. a cancelled plan I was only invited to) */
-  plan: { plan_id: number; title: string; status: PlanStatus } | null;
+  plan: { plan_id: number; title: string; status: PlanStatus; location: string | null } | null;
   plan_id: number | null;
   friendship: { friendship_id: number; status: FriendshipStatus } | null;
   /** My status in the plan right now, so an invite can be answered from the notification */
@@ -25,13 +25,13 @@ type Row = {
   read_at: string | null;
   plan_id: number | null;
   actor: Person | null;
-  plan: { plan_id: number; title: string; status: PlanStatus } | null;
+  plan: { plan_id: number; title: string; status: PlanStatus; location: string | null } | null;
   friendship: { friendship_id: number; status: FriendshipStatus } | null;
 };
 
 const COLUMNS = `notification_id, type, created_at, read_at, plan_id,
   actor:users!notifications_actor_id_fkey(${PERSON}),
-  plan:plans(plan_id, title, status),
+  plan:plans(plan_id, title, status, location),
   friendship:friendships(friendship_id, status)`;
 
 /** My latest notifications (in-app only, DECISIONS) and how many are unread */

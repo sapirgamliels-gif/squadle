@@ -137,6 +137,12 @@ function text(n: NotificationItem) {
       return `${who} suggested a place for ${plan}`;
     case "location_poll":
       return `${who} wants your vote on where to go for ${plan}`;
+    case "location_decided":
+      return n.actor
+        ? `${who} picked ${n.plan?.location ?? "the place"} for ${plan}`
+        : `The poll is over: ${n.plan?.location ?? "the place is set"} for ${plan}`;
+    case "location_tie":
+      return `It's a tie! Pick the place for ${plan}`;
   }
 }
 
@@ -148,7 +154,13 @@ function Toast({ n, onClose }: { n: NotificationItem; onClose: () => void }) {
   const href = hrefOf(n);
   const body = (
     <span className="flex items-center gap-3">
-      {n.actor ? <Avatar user={n.actor} size={36} /> : <span className="size-9 shrink-0 rounded-full bg-lavender" />}
+      {n.actor ? (
+        <Avatar user={n.actor} size={36} />
+      ) : (
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-lavender text-[18px]" aria-hidden="true">
+          🗳️
+        </span>
+      )}
       <span className="min-w-0 flex-1 leading-snug font-semibold">{text(n)}</span>
     </span>
   );
@@ -200,7 +212,13 @@ function NotificationRow({ n, isNew, onNavigate }: { n: NotificationItem; isNew:
 
   const body = (
     <span className="flex items-start gap-3">
-      {n.actor ? <Avatar user={n.actor} size={40} /> : <span className="size-10 shrink-0 rounded-full bg-lavender" />}
+      {n.actor ? (
+        <Avatar user={n.actor} size={40} />
+      ) : (
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-lavender text-[20px]" aria-hidden="true">
+          🗳️
+        </span>
+      )}
       <span className="min-w-0 flex-1">
         <span className="block leading-snug">{text(n)}</span>
         <span className="sq-muted text-[13px]">{ago(n.created_at)}</span>
