@@ -75,6 +75,36 @@ begin
 end;
 $$;
 
+-- Save a private Friend Group: its name and exactly these members (p_group_id null = new)
+create or replace function public.save_friend_group(p_group_id bigint, p_name text, p_member_ids uuid[] default '{}')
+returns bigint language plpgsql security invoker set search_path = public, private as $$
+declare v_id bigint;
+begin
+  begin
+    if p_group_id is null then
+      insert into friend_groups (owner_id, name) values (auth.uid(), trim(p_name))
+      returning group_id into v_id;
+    else
+      update friend_groups set name = trim(p_name)
+       where group_id = p_group_id and owner_id = auth.uid()
+      returning group_id into v_id;
+      if v_id is null then raise exception 'We couldn''t find that group'; end if;
+    end if;
+  exception
+    when unique_violation then raise exception 'You already have a group with this name';
+    when check_violation then raise exception 'Give the group a name (up to 60 characters)';
+  end;
+
+  delete from friend_group_members
+   where group_id = v_id and member_id <> all (coalesce(p_member_ids, '{}'));
+  insert into friend_group_members (group_id, member_id)
+    select v_id, m from unnest(p_member_ids) m
+     where not exists (select 1 from friend_group_members x where x.group_id = v_id and x.member_id = m)
+     group by m;
+  return v_id;
+end;
+$$;
+
 -- ---------------------------------------------------------- free time
 -- Save a free time slot with its audience in one go (p_slot_id null = new).
 -- Custom visibility needs at least one group or friend.

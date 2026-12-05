@@ -286,3 +286,18 @@ insert into notifications (recipient_id, type, plan_id) values (:c, 'plan_invite
 \echo 'EXPECT ERR only read_at can change'
 update notifications set type = 'friend_request';
 reset role;
+
+\echo '=== SAVE FRIEND GROUP'
+set role authenticated;
+set request.jwt.claim.sub = :c;
+select save_friend_group(null, ' Hikers ', array[:b]::uuid[]) is not null as created;
+select g.name, count(m.member_id) from friend_groups g left join friend_group_members m using (group_id) group by 1;
+select save_friend_group((select group_id from friend_groups where name = 'Hikers'), 'Hike crew', '{}') is not null as renamed_emptied;
+select g.name, count(m.member_id) from friend_groups g left join friend_group_members m using (group_id) group by 1;
+\echo 'EXPECT ERR same name twice'
+select save_friend_group(null, 'Hike crew');
+\echo 'EXPECT ERR empty name'
+select save_friend_group(null, '  ');
+\echo 'EXPECT ERR a stranger as member'
+select save_friend_group((select group_id from friend_groups where name = 'Hike crew'), 'Hike crew', array[:d]::uuid[]);
+reset role;
