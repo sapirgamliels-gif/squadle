@@ -11,6 +11,8 @@ import { PersonRow } from "@/components/person-row";
 import { FormMessage } from "@/components/form-message";
 import { AddMemberButton, LeaveButton, MemberActions } from "./member-buttons";
 import { JoinLinkCard } from "./join-link-card";
+import { getGroupPlans, getUpcomingMeetups } from "@/lib/plans-data";
+import { formatDay, formatRange } from "@/lib/plans";
 
 // Group page tabs (spec section 5): Plans · Meetups · Album · Members
 const TABS = [
@@ -26,8 +28,7 @@ export default async function GroupPage({ params, searchParams }: PageProps<"/gr
   const groupId = parseGroupId((await params).groupId);
   if (!groupId) notFound();
   const query = await searchParams;
-  // Plans, meetups and the album come in later stages, so Members opens first for now
-  const tab: Tab = TABS.some((t) => t.id === query.tab) ? (query.tab as Tab) : "members";
+  const tab: Tab = TABS.some((t) => t.id === query.tab) ? (query.tab as Tab) : "plans";
 
   const { supabase, user } = await requireUser();
   const data = await getGroup(supabase, groupId);
@@ -77,12 +78,8 @@ export default async function GroupPage({ params, searchParams }: PageProps<"/gr
         ))}
       </nav>
 
-      {tab === "plans" && (
-        <ComingSoon stage={4} features="F11–F15" text="Start a plan, mark when you're free, and see when everyone can make it." />
-      )}
-      {tab === "meetups" && (
-        <ComingSoon stage={5} features="F22–F25" text="Upcoming meetups for this group, with who's going." />
-      )}
+      {tab === "plans" && <PlansTab groupId={groupId} me={user.id} memberCount={members.length} supabase={supabase} />}
+      {tab === "meetups" && <MeetupsTab groupId={groupId} supabase={supabase} />}
       {tab === "album" && (
         <ComingSoon stage={7} features="F26–F27" text="Photos from every meetup of this group, in one place." />
       )}
@@ -190,6 +187,95 @@ async function MembersTab({
       <section className="pt-2 text-center">
         <LeaveButton groupId={groupId} blocked={iAmLastAdmin} lastMember={members.length === 1} />
       </section>
+    </div>
+  );
+}
+
+/** F9 / F11: the group's plans, open ones first */
+async function PlansTab({
+  groupId,
+  me,
+  memberCount,
+  supabase,
+}: {
+  groupId: number;
+  me: string;
+  memberCount: number;
+  supabase: SupabaseClient;
+}) {
+  const plans = await getGroupPlans(supabase, groupId);
+  return (
+    <div className="space-y-4">
+      <Link href={`/groups/${groupId}/plans/new`} className="sq-btn sq-btn--primary">
+        New plan
+      </Link>
+      {plans.length === 0 ? (
+        <div className="sq-card text-center">
+          <p className="sq-card-title">No plans yet</p>
+          <p className="mt-1 text-muted">Start one, everyone marks when they&apos;re free, and you pick the best time.</p>
+        </div>
+      ) : (
+        <ul className="space-y-3">
+          {plans.map((p) => {
+            const iMarked = p.marked.includes(me);
+            return (
+              <li key={p.coordination_id}>
+                <Link
+                  href={`/plans/${p.coordination_id}`}
+                  className={`sq-card flex items-center gap-3 hover:shadow-md ${p.status === "open" ? "" : "opacity-70"}`}
+                >
+                  <span className="min-w-0 flex-1">
+                    <span className="sq-card-title block truncate">{p.title}</span>
+                    <span className="sq-muted block">
+                      {formatRange(p.range_start, p.range_end)} · {p.marked.length} of {memberCount} marked
+                    </span>
+                  </span>
+                  {p.status === "open" ? (
+                    iMarked ? (
+                      <span className="sq-tag sq-tag--soft shrink-0">Open</span>
+                    ) : (
+                      <span className="sq-tag sq-tag--new shrink-0">Mark yours</span>
+                    )
+                  ) : (
+                    <span className={`sq-tag shrink-0 ${p.status === "closed" ? "sq-tag--free" : "sq-tag--soft"}`}>
+                      {p.status === "closed" ? "Time picked" : LABELS.coordination.cancelled}
+                    </span>
+                  )}
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+/** F9: upcoming meetups. RSVPs, editing and manual meetups come in stage 5. */
+async function MeetupsTab({ groupId, supabase }: { groupId: number; supabase: SupabaseClient }) {
+  const meetups = await getUpcomingMeetups(supabase, groupId);
+  return (
+    <div className="space-y-4">
+      {meetups.length === 0 ? (
+        <div className="sq-card text-center">
+          <p className="sq-card-title">Nothing coming up</p>
+          <p className="mt-1 text-muted">When a plan&apos;s time is picked, the meetup shows up here.</p>
+        </div>
+      ) : (
+        <ul className="space-y-3">
+          {meetups.map((m) => (
+            <li key={m.meeting_id} className="sq-card">
+              <p className="sq-card-title">{m.title}</p>
+              <p className="mt-0.5 font-semibold">
+                {formatDay(m.meeting_date)}
+                {m.start_time && ` · ${m.start_time.slice(0, 5)}`}
+              </p>
+              {m.location && <p className="sq-muted">{m.location}</p>}
+            </li>
+          ))}
+        </ul>
+      )}
+      <ComingSoon stage={5} features="F22–F25" text="RSVPs, editing meetups, and adding one by hand." />
     </div>
   );
 }
