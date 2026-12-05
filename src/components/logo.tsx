@@ -47,22 +47,19 @@ export function AppIcon({ size = 40, className = "" }: { size?: number; classNam
   );
 }
 
-/** The tagline, exactly as on the logo file (squadle-logo-tagline.svg) */
-export const TAGLINE = "Shared schedule with the squad.";
-
 /**
- * The colorful wordmark on its own (transparent, no navy pill), for placing
- * directly on a Navy surface such as the app header.
+ * Logo + tagline exactly as in squadle-logo-tagline.svg (same letters, tagline
+ * lettering, colors and spacing), without the navy background: for Navy surfaces.
  */
-export function Wordmark({ width = 120, className = "" }: { width?: number; className?: string }) {
+export function LogoWithTagline({ width = 170, className = "" }: { width?: number; className?: string }) {
   return (
     // eslint-disable-next-line @next/next/no-img-element
     <img
-      src="/squadle-wordmark.svg"
-      alt="Squadle"
+      src="/squadle-logo-tagline-header.svg"
+      alt="Squadle. Shared schedule with the squad."
       width={width}
-      height={Math.round((width * 1132) / 3655)}
-      className={`block ${className}`}
+      height={Math.round((width * 1640) / 3640)}
+      className={`block h-auto ${className}`}
     />
   );
 }
