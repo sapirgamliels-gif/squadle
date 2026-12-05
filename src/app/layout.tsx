@@ -17,6 +17,7 @@ const bagel = Bagel_Fat_One({
 export const metadata: Metadata = {
   title: "Squadle",
   description: "Shared schedule with the squad.",
+  appleWebApp: { title: "Squadle", capable: true, statusBarStyle: "default" },
 };
 
 export const viewport: Viewport = {
