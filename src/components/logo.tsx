@@ -48,18 +48,22 @@ export function AppIcon({ size = 40, className = "" }: { size?: number; classNam
 }
 
 /**
- * Logo + tagline exactly as in squadle-logo-tagline.svg (same letters, tagline
- * lettering, colors and spacing), without the navy background: for Navy surfaces.
+ * The app header's logo: the colorful letters (no navy pill) with the tagline
+ * set underneath in the logo font (Bagel Fat One), mixing small and large
+ * words as in squadle-logo-tagline.svg. The tagline runs a little wider than the letters.
  */
-export function LogoWithTagline({ width = 170, className = "" }: { width?: number; className?: string }) {
+export function HeaderLogo() {
   return (
-    // eslint-disable-next-line @next/next/no-img-element
-    <img
-      src="/squadle-logo-tagline-header.svg"
-      alt="Squadle. Shared schedule with the squad."
-      width={width}
-      height={Math.round((width * 1640) / 3640)}
-      className={`block h-auto ${className}`}
-    />
+    <span className="flex flex-col items-start">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src="/squadle-wordmark.svg" alt="" width={140} height={43} className="block h-auto w-[140px] md:w-[160px]" />
+      <span className="mt-1.5 whitespace-nowrap font-display leading-none text-white md:mt-2" aria-hidden="true">
+        <span className="text-[11px] md:text-[12.5px]">Shared </span>
+        <span className="text-[14px] md:text-[16px]">schedule</span>
+        <span className="text-[11px] md:text-[12.5px]"> with the </span>
+        <span className="text-[14px] md:text-[16px]">squad.</span>
+      </span>
+      <span className="sr-only">Squadle. Shared schedule with the squad.</span>
+    </span>
   );
 }
