@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { searchByPhone, type SearchResult } from "@/app/(app)/profile/friend-actions";
+import { InviteToSquadle } from "@/components/invite-to-squadle";
 import { PersonRow } from "@/components/person-row";
 import type { Person } from "@/lib/types";
 
@@ -16,12 +17,18 @@ export function InviteByPhone({
   onPick,
   pickedIds,
   busy = false,
+  planId,
+  onInvitedToSquadle,
 }: {
   /** friend: invite now · new: friend request + invite once accepted */
   onPick: (person: Person, kind: "friend" | "new") => void;
   /** People already in the invite list (or the plan) */
   pickedIds: string[];
   busy?: boolean;
+  /** The plan they're invited to (when it already exists) */
+  planId?: number;
+  /** Someone not on Squadle got my join link */
+  onInvitedToSquadle?: (phone: string) => void;
 }) {
   const [phone, setPhone] = useState("");
   const [result, setResult] = useState<SearchResult | null>(null);
@@ -65,7 +72,10 @@ export function InviteByPhone({
       </div>
       <div aria-live="polite">
         {result && !result.found && (
-          <p className="sq-muted px-1 pt-1">{result.error ?? "No one with this number is on Squadle yet."}</p>
+          <div className="space-y-2 px-1 pt-1">
+            <p className="sq-muted">{result.error ?? "No one with this number is on Squadle yet."}</p>
+            {!result.error && <InviteToSquadle phone={phone} planId={planId} onInvited={onInvitedToSquadle} />}
+          </div>
         )}
         {result?.found && (
           <ul>

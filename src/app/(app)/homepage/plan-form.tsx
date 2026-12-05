@@ -45,6 +45,8 @@ export function PlanForm({
   const [inviteFriends, setInviteFriends] = useState<string[]>(start?.friendIds ?? []);
   // Found by phone, not friends yet: they get a friend request with the invite waiting on it
   const [newFriends, setNewFriends] = useState<Person[]>([]);
+  // Not on Squadle yet: got my join link; the new plan is added to it
+  const [invitedPhones, setInvitedPhones] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [pending, startSaving] = useTransition();
 
@@ -69,6 +71,7 @@ export function PlanForm({
                 groupIds: inviteGroups,
                 friendIds: inviteFriends,
                 newFriendIds: newFriends.map((p) => p.user_id),
+                invitePhones: invitedPhones,
               });
           if (!res.ok) return setError(res.error);
           onSaved(plan?.plan_id ?? res.planId!);
@@ -103,6 +106,7 @@ export function PlanForm({
             }}
           />
           <InviteByPhone
+            onInvitedToSquadle={(phone) => setInvitedPhones((list) => (list.includes(phone) ? list : [...list, phone]))}
             pickedIds={[...invitees, ...newFriends.map((p) => p.user_id)]}
             onPick={(person, kind) =>
               kind === "friend"
@@ -110,6 +114,11 @@ export function PlanForm({
                 : setNewFriends((list) => [...list, person])
             }
           />
+          {invitedPhones.length > 0 && (
+            <p className="sq-muted">
+              Invited to Squadle: {invitedPhones.join(", ")}. They&apos;ll get this plan&apos;s invite once they join.
+            </p>
+          )}
           {newFriends.length > 0 && (
             <div className="space-y-1.5">
               <ul className="flex flex-wrap gap-1.5">

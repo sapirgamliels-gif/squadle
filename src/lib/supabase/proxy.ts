@@ -4,8 +4,8 @@ import { SUPABASE_KEY, SUPABASE_URL, isSupabaseConfigured } from "./env";
 
 // Pages for logged-out people only (logged-in people go to the calendar)
 const GUEST_ONLY = ["/login", "/register", "/forgot-password"];
-// Open to everyone: the email-link landing route
-const OPEN = ["/auth"];
+// Open to everyone: the email-link landing route, and invitation links (/i/<token>)
+const OPEN = ["/auth", "/i"];
 
 const matches = (path: string, list: string[]) => list.some((p) => path === p || path.startsWith(`${p}/`));
 

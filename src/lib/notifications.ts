@@ -29,23 +29,27 @@ type Row = {
   friendship: { friendship_id: number; status: FriendshipStatus } | null;
 };
 
+const COLUMNS = `notification_id, type, created_at, read_at, plan_id,
+  actor:users!notifications_actor_id_fkey(${PERSON}),
+  plan:plans(plan_id, title, status),
+  friendship:friendships(friendship_id, status)`;
+
 /** My latest notifications (in-app only, DECISIONS) and how many are unread */
 export async function getNotifications(supabase: SupabaseClient, me: string) {
   const [{ data }, { count }] = await Promise.all([
-    supabase
-      .from("notifications")
-      .select(
-        `notification_id, type, created_at, read_at, plan_id,
-         actor:users!notifications_actor_id_fkey(${PERSON}),
-         plan:plans(plan_id, title, status),
-         friendship:friendships(friendship_id, status)`,
-      )
-      .order("created_at", { ascending: false })
-      .limit(40)
-      .returns<Row[]>(),
+    supabase.from("notifications").select(COLUMNS).order("created_at", { ascending: false }).limit(40).returns<Row[]>(),
     supabase.from("notifications").select("notification_id", { count: "exact", head: true }).is("read_at", null),
   ]);
-  const rows = data ?? [];
+  return { items: await toItems(supabase, me, data ?? []), unread: count ?? 0 };
+}
+
+/** One notification, for the live toast (RLS: only my own) */
+export async function getNotification(supabase: SupabaseClient, me: string, id: number) {
+  const { data } = await supabase.from("notifications").select(COLUMNS).eq("notification_id", id).returns<Row[]>();
+  return (await toItems(supabase, me, data ?? []))[0] ?? null;
+}
+
+async function toItems(supabase: SupabaseClient, me: string, rows: Row[]): Promise<NotificationItem[]> {
 
   const planIds = [...new Set(rows.map((r) => r.plan_id).filter((id): id is number => id !== null))];
   const { data: mine } = planIds.length
@@ -53,7 +57,7 @@ export async function getNotifications(supabase: SupabaseClient, me: string) {
     : { data: [] as { plan_id: number; status: ParticipationStatus }[] };
   const myStatus = new Map((mine ?? []).map((r) => [r.plan_id, r.status as ParticipationStatus]));
 
-  const items: NotificationItem[] = rows.map((r) => ({
+  return rows.map((r) => ({
     notification_id: r.notification_id,
     type: r.type,
     created_at: r.created_at,
@@ -64,5 +68,4 @@ export async function getNotifications(supabase: SupabaseClient, me: string) {
     friendship: r.friendship,
     my_plan_status: r.plan_id ? (myStatus.get(r.plan_id) ?? null) : null,
   }));
-  return { items, unread: count ?? 0 };
 }

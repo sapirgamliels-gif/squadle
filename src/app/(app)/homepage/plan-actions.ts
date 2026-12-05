@@ -25,6 +25,16 @@ const KNOWN = [
   "The host can't leave. Cancel the plan instead",
   "That change isn't allowed",
   "That's you",
+  "Mark your own free time",
+  "Only people in the plan can mark when they're free",
+  "The host already picked a date",
+  "Pick today or a later date",
+  "That overlaps a time you already marked",
+  "Only people in the plan can suggest a place",
+  "The plan already has a place",
+  "A poll needs at least 2 suggestions",
+  "Only people in the plan can vote",
+  "The poll is closed",
   "Send them a friend request first",
 ];
 const fail = (message: string | undefined, fallback = "That didn't go through. Try again"): PlanResult => ({
@@ -49,7 +59,7 @@ function checkDetails(d: PlanDetailsInput): string | null {
 export async function createPlan(
   details: PlanDetailsInput,
   audience: PlanAudienceInput,
-  invite: { groupIds: number[]; friendIds: string[]; newFriendIds: string[] },
+  invite: { groupIds: number[]; friendIds: string[]; newFriendIds: string[]; invitePhones?: string[] },
 ): Promise<PlanResult> {
   const problem = checkDetails(details);
   if (problem) return { ok: false, error: problem };
@@ -71,6 +81,9 @@ export async function createPlan(
     p_new_friend_ids: invite.newFriendIds,
   });
   if (error) return fail(error.message, "The plan didn't save. Try again");
+  // People not on Squadle yet who got my link while I made the plan: their link now also invites them here
+  for (const phone of invite.invitePhones ?? [])
+    await supabase.rpc("create_invitation", { p_phone: phone, p_plan_id: data as number });
   refresh();
   return { ok: true, planId: data as number };
 }
@@ -213,4 +226,114 @@ export async function findFreeTogether(personIds: string[]): Promise<FreeTogethe
     for (const w of overlapWindows(slots, everyone, ids.length)) result.push({ date, start: w.start, end: w.end });
   }
   return result.slice(0, 20);
+}
+
+// ------------------------------------------------------------ Find a time
+
+const TIME = /^([01]\d|2[0-4]):[0-5]\d$/;
+
+/** Mark when I'm free for this plan ("all day" = 00:00–24:00) */
+export async function addAvailability(planId: number, date: string, start: string, end: string): Promise<PlanResult> {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return { ok: false, error: "Pick a date" };
+  if (date < todayIL()) return { ok: false, error: "Pick today or a later date" };
+  if (!TIME.test(start) || !TIME.test(end) || start === "24:00") return { ok: false, error: "Pick a start and end time" };
+  if (end <= start) return { ok: false, error: "The end time should be after the start" };
+  const { supabase, user } = await requireUser();
+  const { error } = await supabase
+    .from("plan_availability")
+    .insert({ plan_id: planId, user_id: user.id, avail_date: date, start_time: start, end_time: end });
+  if (error) return fail(error.message);
+  refresh();
+  return { ok: true };
+}
+
+export async function removeAvailability(availabilityId: number): Promise<PlanResult> {
+  const { supabase } = await requireUser();
+  const { error, count } = await supabase
+    .from("plan_availability")
+    .delete({ count: "exact" })
+    .eq("availability_id", availabilityId);
+  if (error || count === 0) return fail(error?.message, "That can't be changed anymore");
+  refresh();
+  return { ok: true };
+}
+
+/** The host picks the date and the exact start time (DECISIONS: marking closes, everyone hears) */
+export async function pickTime(planId: number, date: string, time: string): Promise<PlanResult> {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !TIME.test(time) || time === "24:00")
+    return { ok: false, error: "Pick a start time" };
+  const { supabase } = await requireUser();
+  const { error, count } = await supabase
+    .from("plans")
+    .update({ plan_date: date, start_time: time }, { count: "exact" })
+    .eq("plan_id", planId);
+  if (error || count === 0) return fail(error?.message, "Only the host can pick the time");
+  refresh();
+  return { ok: true };
+}
+
+// --------------------------------------------------------------- Location
+
+export async function suggestPlace(planId: number, place: string): Promise<PlanResult> {
+  const text = place.trim();
+  if (!text) return { ok: false, error: "Write a place" };
+  if (text.length > 120) return { ok: false, error: "Keep the place under 120 characters" };
+  const { supabase, user } = await requireUser();
+  const { error } = await supabase
+    .from("plan_location_suggestions")
+    .insert({ plan_id: planId, suggested_by: user.id, location: text });
+  if (error) return fail(error.code === "23505" ? "Someone already suggested that place" : error.message);
+  refresh();
+  return { ok: true };
+}
+
+export async function removeSuggestion(suggestionId: number): Promise<PlanResult> {
+  const { supabase } = await requireUser();
+  const { error, count } = await supabase
+    .from("plan_location_suggestions")
+    .delete({ count: "exact" })
+    .eq("suggestion_id", suggestionId);
+  if (error || count === 0) return fail(error?.message, "That suggestion can't be removed");
+  refresh();
+  return { ok: true };
+}
+
+/** The host lets everyone in the plan vote on the suggestions */
+export async function openPoll(planId: number): Promise<PlanResult> {
+  const { supabase } = await requireUser();
+  const { error, count } = await supabase
+    .from("plans")
+    .update({ location_poll_opened_at: new Date().toISOString() }, { count: "exact" })
+    .eq("plan_id", planId);
+  if (error || count === 0) return fail(error?.message, "Only the host can send a poll");
+  refresh();
+  return { ok: true };
+}
+
+/** Vote for a place (replaces my earlier vote in this poll) */
+export async function vote(suggestionId: number): Promise<PlanResult> {
+  const { supabase } = await requireUser();
+  const { error } = await supabase.rpc("vote_location", { p_suggestion_id: suggestionId });
+  if (error) return fail(error.message);
+  refresh();
+  return { ok: true };
+}
+
+/** The host makes a suggestion the plan's place (closes the poll; everyone hears) */
+export async function pickPlace(planId: number, suggestionId: number): Promise<PlanResult> {
+  const { supabase } = await requireUser();
+  const { data: s } = await supabase
+    .from("plan_location_suggestions")
+    .select("location")
+    .eq("suggestion_id", suggestionId)
+    .eq("plan_id", planId)
+    .maybeSingle();
+  if (!s) return { ok: false, error: "That suggestion is gone" };
+  const { error, count } = await supabase
+    .from("plans")
+    .update({ location: s.location }, { count: "exact" })
+    .eq("plan_id", planId);
+  if (error || count === 0) return fail(error?.message, "Only the host can pick the place");
+  refresh();
+  return { ok: true };
 }

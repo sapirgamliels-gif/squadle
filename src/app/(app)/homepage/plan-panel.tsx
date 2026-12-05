@@ -20,7 +20,10 @@ import {
   requestToJoin,
   type PlanResult,
 } from "./plan-actions";
+import { FindATime } from "./find-a-time";
+import { PlaceSection } from "./place-section";
 import { PlanForm } from "./plan-form";
+import { PlanLive } from "./plan-live";
 
 type Mode = "view" | "edit" | "invite" | "join";
 
@@ -64,6 +67,7 @@ export function PlanPanel({
 
   return (
     <Overlay title={title} onClose={onClose}>
+      {!cancelled && <PlanLive planId={plan.plan_id} />}
       <div className={`space-y-5 ${cancelled ? "opacity-70" : ""}`}>
         {cancelled && (
           <p className="rounded-2xl bg-white px-4 py-3 font-semibold text-muted">This plan was cancelled.</p>
@@ -88,6 +92,14 @@ export function PlanPanel({
           <MyActions plan={plan} mode={mode} setMode={setMode} pending={pending} run={run} friends={friends} groups={groups} />
         )}
 
+        {/* Working out the details together (DECISIONS): when, and where */}
+        {!cancelled && plan.isMember && !plan.plan_date && (
+          <FindATime plan={plan} me={plan.me} pending={pending} run={run} onSetDirectly={() => setMode("edit")} />
+        )}
+        {!cancelled && plan.isMember && !plan.location && (
+          <PlaceSection plan={plan} me={plan.me} pending={pending} run={run} onSetDirectly={() => setMode("edit")} />
+        )}
+
         {/* Who's going */}
         <section>
           <h3 className="sq-card-title mb-2">Going ({plan.confirmed.length})</h3>
@@ -104,6 +116,21 @@ export function PlanPanel({
 
         {/* The album: confirmed participants, from the plan's date (DECISIONS) */}
         {plan.myStatus === "confirmed" && !cancelled && <AlbumEntry date={plan.plan_date} planId={plan.plan_id} />}
+
+        {/* Everyone in the plan sees who's invited (DECISIONS); the host sees it below with requests */}
+        {!plan.isHost && plan.isMember && plan.invited.length > 0 && (
+          <section>
+            <h3 className="sq-card-title mb-2">Invited ({plan.invited.length})</h3>
+            <ul className="sq-card !py-1">
+              {plan.invited.map((p) => (
+                <li key={p.user_id} className="flex items-center gap-3 py-2">
+                  <Avatar user={p} size={32} />
+                  <span className="truncate font-semibold">{p.user_id === plan.me ? "You" : fullName(p)}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
 
         {/* Host only: invites waiting and join requests */}
         {plan.isHost && !cancelled && <HostPending plan={plan} pending={pending} run={run} />}
@@ -345,6 +372,7 @@ function InviteMore({
         }}
       />
       <InviteByPhone
+        planId={plan.plan_id}
         busy={pending}
         pickedIds={[...involved, ...friendIds]}
         onPick={(person, kind) =>
