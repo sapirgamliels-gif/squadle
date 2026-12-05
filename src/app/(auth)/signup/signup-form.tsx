@@ -5,13 +5,14 @@ import { signUp } from "../actions";
 import { SubmitButton } from "@/components/submit-button";
 import { FormMessage } from "@/components/form-message";
 
-export function SignupForm() {
+export function SignupForm({ next = "/" }: { next?: string }) {
   const [state, action] = useActionState(signUp, undefined);
 
   if (state?.notice) return <FormMessage notice={state.notice} />;
 
   return (
     <form action={action} className="space-y-4">
+      <input type="hidden" name="next" value={next} />
       <div className="grid grid-cols-2 gap-3">
         <label className="block">
           <span className="sq-label">First name</span>

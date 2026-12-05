@@ -2,7 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { SUPABASE_KEY, SUPABASE_URL, isSupabaseConfigured } from "./env";
 
-const PUBLIC_PATHS = ["/login", "/signup", "/auth"];
+const PUBLIC_PATHS = ["/login", "/signup", "/auth", "/invite"];
 
 /** Refreshes the session token on every request and sends guests to the login screen */
 export async function updateSession(request: NextRequest) {
@@ -37,8 +37,9 @@ export async function updateSession(request: NextRequest) {
     return NextResponse.redirect(url);
   }
   if (isLoggedIn && (path === "/login" || path === "/signup")) {
+    const next = request.nextUrl.searchParams.get("next") ?? "/";
     const url = request.nextUrl.clone();
-    url.pathname = "/";
+    url.pathname = next.startsWith("/") && !next.startsWith("//") ? next : "/";
     url.search = "";
     return NextResponse.redirect(url);
   }

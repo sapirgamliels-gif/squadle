@@ -3,23 +3,27 @@
 -- "כל כלל נאכף בצד השרת ובבסיס הנתונים, לא רק במסך."
 -- =====================================================================
 
+create schema if not exists private;
+grant usage on schema private to authenticated;
+
 -- ---------------------------------------------------------------------
--- פונקציות עזר להרשאות. SECURITY DEFINER כדי שמדיניות RLS תוכל להשתמש
+-- פונקציות עזר להרשאות, בסכמה private שלא נחשפת ב-API (אחרת כל משתמש
+-- היה יכול לשאול, למשל, are_friends על שני אנשים אחרים). SECURITY DEFINER כדי שמדיניות RLS תוכל להשתמש
 -- בהן בלי רקורסיה (טבלה שבודקת את עצמה).
 -- ---------------------------------------------------------------------
-create or replace function public.is_group_member(p_group_id bigint, p_user_id uuid default auth.uid())
-returns boolean language sql stable security definer set search_path = public as $$
+create or replace function private.is_group_member(p_group_id bigint, p_user_id uuid default auth.uid())
+returns boolean language sql stable security definer set search_path = public, private as $$
   select exists (select 1 from group_members where group_id = p_group_id and user_id = p_user_id);
 $$;
 
-create or replace function public.is_group_admin(p_group_id bigint, p_user_id uuid default auth.uid())
-returns boolean language sql stable security definer set search_path = public as $$
+create or replace function private.is_group_admin(p_group_id bigint, p_user_id uuid default auth.uid())
+returns boolean language sql stable security definer set search_path = public, private as $$
   select exists (select 1 from group_members
                  where group_id = p_group_id and user_id = p_user_id and role = 'admin');
 $$;
 
-create or replace function public.are_friends(p_a uuid, p_b uuid)
-returns boolean language sql stable security definer set search_path = public as $$
+create or replace function private.are_friends(p_a uuid, p_b uuid)
+returns boolean language sql stable security definer set search_path = public, private as $$
   select exists (select 1 from friendships
                  where status = 'accepted'
                    and least(requester_id, addressee_id)    = least(p_a, p_b)
@@ -27,8 +31,8 @@ returns boolean language sql stable security definer set search_path = public as
 $$;
 
 -- האם שני משתמשים חולקים קבוצה (משמש לנראות פרופילים)
-create or replace function public.share_a_group(p_a uuid, p_b uuid)
-returns boolean language sql stable security definer set search_path = public as $$
+create or replace function private.share_a_group(p_a uuid, p_b uuid)
+returns boolean language sql stable security definer set search_path = public, private as $$
   select exists (select 1 from group_members m1
                  join group_members m2 on m2.group_id = m1.group_id
                  where m1.user_id = p_a and m2.user_id = p_b);
@@ -38,8 +42,8 @@ $$;
 --   • נראות "כל החברים" והצופה חבר מאושר של בעל החלון;
 --   • נראות מותאמת והצופה חבר באחת הקבוצות שנבחרו (גם בלי חברות);
 --   • נראות מותאמת והצופה נבחר אישית.
-create or replace function public.can_see_slot(p_slot_id bigint, p_user_id uuid default auth.uid())
-returns boolean language sql stable security definer set search_path = public as $$
+create or replace function private.can_see_slot(p_slot_id bigint, p_user_id uuid default auth.uid())
+returns boolean language sql stable security definer set search_path = public, private as $$
   select exists (
     select 1 from open_slots s
     where s.slot_id = p_slot_id
@@ -57,8 +61,8 @@ returns boolean language sql stable security definer set search_path = public as
   );
 $$;
 
-create or replace function public.can_see_meeting(p_meeting_id bigint, p_user_id uuid default auth.uid())
-returns boolean language sql stable security definer set search_path = public as $$
+create or replace function private.can_see_meeting(p_meeting_id bigint, p_user_id uuid default auth.uid())
+returns boolean language sql stable security definer set search_path = public, private as $$
   select exists (
     select 1 from meetings mt
     where mt.meeting_id = p_meeting_id
@@ -70,19 +74,19 @@ returns boolean language sql stable security definer set search_path = public as
 $$;
 
 -- בעלות על חלון / בקשה קיימת. מונע רקורסיה בין המדיניות של open_slots ו-slot_requests.
-create or replace function public.is_slot_owner(p_slot_id bigint, p_user_id uuid default auth.uid())
-returns boolean language sql stable security definer set search_path = public as $$
+create or replace function private.is_slot_owner(p_slot_id bigint, p_user_id uuid default auth.uid())
+returns boolean language sql stable security definer set search_path = public, private as $$
   select exists (select 1 from open_slots where slot_id = p_slot_id and owner_id = p_user_id);
 $$;
 
-create or replace function public.has_requested_slot(p_slot_id bigint, p_user_id uuid default auth.uid())
-returns boolean language sql stable security definer set search_path = public as $$
+create or replace function private.has_requested_slot(p_slot_id bigint, p_user_id uuid default auth.uid())
+returns boolean language sql stable security definer set search_path = public, private as $$
   select exists (select 1 from slot_requests where slot_id = p_slot_id and requester_id = p_user_id);
 $$;
 
 -- מפגש "התקיים": תאריכו עבר ולא בוטל (F25). מחושב, כדי שלא יהיה תלוי ב-cron.
-create or replace function public.meeting_has_happened(p_meeting_id bigint)
-returns boolean language sql stable security definer set search_path = public as $$
+create or replace function private.meeting_has_happened(p_meeting_id bigint)
+returns boolean language sql stable security definer set search_path = public, private as $$
   select exists (select 1 from meetings
                  where meeting_id = p_meeting_id
                    and status <> 'cancelled'
@@ -92,7 +96,7 @@ returns boolean language sql stable security definer set search_path = public as
                             and coalesce(start_time, '23:59') <= (now() at time zone 'Asia/Jerusalem')::time)));
 $$;
 
-create or replace function public.today_il()
+create or replace function private.today_il()
 returns date language sql stable as $$
   select (now() at time zone 'Asia/Jerusalem')::date;
 $$;
@@ -102,7 +106,7 @@ $$;
 -- תומך גם במטא-דאטה של Google (full_name / name / avatar_url / picture).
 -- ---------------------------------------------------------------------
 create or replace function public.handle_new_auth_user()
-returns trigger language plpgsql security definer set search_path = public as $$
+returns trigger language plpgsql security definer set search_path = public, private as $$
 declare
   meta  jsonb := coalesce(new.raw_user_meta_data, '{}'::jsonb);
   full_name text := coalesce(meta->>'full_name', meta->>'name', '');
@@ -125,7 +129,7 @@ create trigger on_auth_user_created
 
 -- אימייל ב-USERS נשאר מסונכרן עם auth.users
 create or replace function public.handle_auth_email_change()
-returns trigger language plpgsql security definer set search_path = public as $$
+returns trigger language plpgsql security definer set search_path = public, private as $$
 begin
   update public.users set email = lower(new.email) where user_id = new.id;
   return new;
@@ -184,7 +188,7 @@ create trigger friendships_guard_update
 -- FRIEND_GROUPS: היוצר הופך אוטומטית למנהל (F7)
 -- ---------------------------------------------------------------------
 create or replace function public.handle_new_group()
-returns trigger language plpgsql security definer set search_path = public as $$
+returns trigger language plpgsql security definer set search_path = public, private as $$
 begin
   insert into group_members (group_id, user_id, role) values (new.group_id, new.created_by, 'admin');
   return new;
@@ -200,7 +204,7 @@ create trigger on_group_created
 -- לרדת לדרגת חבר בלי למנות מחליף (אלא אם הוא החבר היחיד בקבוצה).
 -- ---------------------------------------------------------------------
 create or replace function public.guard_last_admin()
-returns trigger language plpgsql security definer set search_path = public as $$
+returns trigger language plpgsql security definer set search_path = public, private as $$
 begin
   if old.role <> 'admin' then
     return coalesce(new, old);
@@ -228,7 +232,7 @@ create trigger group_members_guard_last_admin
 
 -- יציאה מקבוצה: סימוני הזמינות של החבר בתיאומים פתוחים של הקבוצה נמחקים
 create or replace function public.handle_member_left()
-returns trigger language plpgsql security definer set search_path = public as $$
+returns trigger language plpgsql security definer set search_path = public, private as $$
 begin
   delete from availabilities a
   using coordinations c
@@ -249,7 +253,7 @@ create trigger on_group_member_left
 -- מפגש שנוצר מתיאום מקבל את ה-group_id של התיאום.
 -- ---------------------------------------------------------------------
 create or replace function public.guard_coordination()
-returns trigger language plpgsql security definer set search_path = public as $$
+returns trigger language plpgsql security definer set search_path = public, private as $$
 begin
   if tg_op = 'INSERT' then
     if new.range_start < today_il() then
@@ -284,7 +288,7 @@ create trigger coordinations_guard
 
 -- AVAILABILITIES: רק חבר בקבוצה, רק בתיאום פתוח, רק בתוך הטווח
 create or replace function public.guard_availability()
-returns trigger language plpgsql security definer set search_path = public as $$
+returns trigger language plpgsql security definer set search_path = public, private as $$
 declare c coordinations%rowtype;
 begin
   select * into c from coordinations where coordination_id = coalesce(new.coordination_id, old.coordination_id);
@@ -319,7 +323,7 @@ create trigger availabilities_guard
 -- OPEN_SLOTS: לא בעבר, ולא חופף לחלון פתוח אחר של אותו משתמש
 -- ---------------------------------------------------------------------
 create or replace function public.guard_open_slot()
-returns trigger language plpgsql security definer set search_path = public as $$
+returns trigger language plpgsql security definer set search_path = public, private as $$
 begin
   if tg_op = 'UPDATE' and new.owner_id <> old.owner_id then
     raise exception 'You can''t move a free slot to someone else';
@@ -350,7 +354,7 @@ create trigger open_slots_guard
 
 -- ביטול חלון: בקשות ממתינות עליו מבוטלות (F21)
 create or replace function public.handle_slot_closed()
-returns trigger language plpgsql security definer set search_path = public as $$
+returns trigger language plpgsql security definer set search_path = public, private as $$
 begin
   if new.status in ('cancelled', 'expired') and old.status = 'open' then
     perform set_config('squadle.internal', 'on', true);
@@ -370,7 +374,7 @@ create trigger on_slot_closed
 -- אישור (approved) רק דרך פונקציית האישור האטומית (שלב 6), שמדליקה דגל.
 -- ---------------------------------------------------------------------
 create or replace function public.guard_slot_request()
-returns trigger language plpgsql security definer set search_path = public as $$
+returns trigger language plpgsql security definer set search_path = public, private as $$
 declare
   v_owner uuid;
   v_internal boolean := coalesce(current_setting('squadle.internal', true), '') = 'on';
@@ -417,7 +421,7 @@ create trigger slot_requests_guard
 
 -- מפגש שנוצר מבקשה הוא מפגש אישי (group_id ריק), ולא מקושר גם לתיאום
 create or replace function public.guard_request_meeting()
-returns trigger language plpgsql security definer set search_path = public as $$
+returns trigger language plpgsql security definer set search_path = public, private as $$
 begin
   if new.meeting_id is not null and new.meeting_id is distinct from old.meeting_id then
     if not exists (select 1 from meetings where meeting_id = new.meeting_id and group_id is null) then
@@ -440,7 +444,7 @@ create trigger slot_requests_guard_meeting
 -- נדחה), כי המפגש והמשתתפים נוצרים יחד בפונקציה אחת.
 -- ---------------------------------------------------------------------
 create or replace function public.check_meeting_min_participants()
-returns trigger language plpgsql security definer set search_path = public as $$
+returns trigger language plpgsql security definer set search_path = public, private as $$
 declare v_id bigint := coalesce(new.meeting_id, old.meeting_id);
 begin
   if not exists (select 1 from meetings where meeting_id = v_id) then
@@ -465,7 +469,7 @@ create constraint trigger meeting_participants_min
 
 -- יוצר המפגש "מגיע" כברירת מחדל; שאר המשתתפים "טרם השיב"
 create or replace function public.default_creator_rsvp()
-returns trigger language plpgsql security definer set search_path = public as $$
+returns trigger language plpgsql security definer set search_path = public, private as $$
 begin
   if exists (select 1 from meetings where meeting_id = new.meeting_id and created_by = new.user_id) then
     new.rsvp := 'going';
@@ -497,7 +501,7 @@ create trigger meeting_participants_guard
 -- PHOTOS: רק משתתף מעלה, ורק למפגש שהתקיים (F26)
 -- ---------------------------------------------------------------------
 create or replace function public.guard_photo()
-returns trigger language plpgsql security definer set search_path = public as $$
+returns trigger language plpgsql security definer set search_path = public, private as $$
 begin
   if not exists (select 1 from meeting_participants
                  where meeting_id = new.meeting_id and user_id = new.uploaded_by) then

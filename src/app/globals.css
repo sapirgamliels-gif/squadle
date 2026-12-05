@@ -161,3 +161,25 @@ body {
     font-weight: 600;
   }
 }
+
+@layer components {
+  /* Small inline buttons for list rows (Add, Accept, Decline) */
+  .sq-btn--sm {
+    width: auto;
+    padding: 8px 16px;
+    font-size: 15px;
+    flex-shrink: 0;
+  }
+  .sq-btn--sm.sq-btn--ghost {
+    padding: 6px 14px;
+  }
+  .sq-btn--confirm {
+    background: var(--sq-green);
+    color: var(--sq-navy);
+  }
+  .sq-btn--link {
+    background: transparent;
+    color: var(--sq-blue);
+    padding: 8px 4px;
+  }
+}

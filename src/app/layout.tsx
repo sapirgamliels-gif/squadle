@@ -16,7 +16,7 @@ const bagel = Bagel_Fat_One({
 
 export const metadata: Metadata = {
   title: "Squadle",
-  description: "Share your schedule with the squad.",
+  description: "Shared schedule with the squad.",
 };
 
 export const viewport: Viewport = {

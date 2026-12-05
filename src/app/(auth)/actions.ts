@@ -54,6 +54,7 @@ export async function signUp(_prev: AuthState, formData: FormData): Promise<Auth
   const password = String(formData.get("password") ?? "");
   const phone = String(formData.get("phone") ?? "").trim();
 
+  const next = safeNext(formData.get("next"));
   const values = { first_name: firstName, last_name: lastName, email, phone };
   if (!firstName) return { error: "Add your first name", values };
   if (!email) return { error: "Add your email", values };
@@ -66,13 +67,13 @@ export async function signUp(_prev: AuthState, formData: FormData): Promise<Auth
     options: {
       // Saved in raw_user_meta_data; the handle_new_auth_user trigger turns it into a USERS row
       data: { first_name: firstName, last_name: lastName, phone: phone || null },
-      emailRedirectTo: `${await siteUrl()}/auth/callback`,
+      emailRedirectTo: `${await siteUrl()}/auth/callback?next=${encodeURIComponent(next)}`,
     },
   });
   if (error) return { error: friendly(error.message), values };
 
   // When email confirmation is off for the project, the session comes back right away
-  if (data.session) redirect("/");
+  if (data.session) redirect(next);
 
   return { notice: `Almost there! We sent a link to ${email}. Tap it to finish signing up.` };
 }

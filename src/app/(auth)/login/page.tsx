@@ -17,7 +17,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
       <GoogleButton next={next} />
       <p className="text-center text-[15px]">
         New here?{" "}
-        <Link href="/signup" className="font-bold text-blue hover:underline">
+        <Link href={next === "/" ? "/signup" : `/signup?next=${encodeURIComponent(next)}`} className="font-bold text-blue hover:underline">
           Join the squad
         </Link>
       </p>
