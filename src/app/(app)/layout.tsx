@@ -19,7 +19,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
             <HeaderLogo />
           </Link>
           <div className="flex shrink-0 items-center gap-1 md:gap-2">
-            <NotificationBell items={items} unread={unread} />
+            <NotificationBell items={items} unread={unread} me={user.id} />
             <Link href="/profile" aria-label="Your profile" className="shrink-0 rounded-full ring-2 ring-white">
               <Avatar user={profile} size={40} />
             </Link>

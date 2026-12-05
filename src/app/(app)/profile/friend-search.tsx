@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { searchByPhone, sendFriendRequest, respondToRequest, type SearchResult } from "./friend-actions";
+import { InviteToSquadle } from "@/components/invite-to-squadle";
 import { PersonRow } from "@/components/person-row";
 
 /** Find people by their full phone number and add them */
@@ -40,7 +41,10 @@ export function FriendSearch() {
       </form>
       <div aria-live="polite">
         {result && !result.found && (
-          <p className="sq-muted mt-3">{result.error ?? "No one with this number is on Squadle yet."}</p>
+          <div className="mt-3 space-y-2">
+            <p className="sq-muted">{result.error ?? "No one with this number is on Squadle yet."}</p>
+            {!result.error && <InviteToSquadle phone={phone} />}
+          </div>
         )}
         {result?.found && (
           <ul className="mt-2">

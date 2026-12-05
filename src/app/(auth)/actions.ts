@@ -74,6 +74,8 @@ export async function register(_prev: AuthState, formData: FormData): Promise<Au
   const email = String(formData.get("email") ?? "").trim().toLowerCase();
   const phoneInput = String(formData.get("phone") ?? "").trim();
   const password = String(formData.get("password") ?? "");
+  // An invitation link's token (DECISIONS): applied by the database if the phone matches
+  const invite = String(formData.get("invite") ?? "");
 
   const next = safeNext(formData.get("next"));
   const values = { first_name: firstName, last_name: lastName, email, phone: phoneInput };
@@ -95,7 +97,7 @@ export async function register(_prev: AuthState, formData: FormData): Promise<Au
     password,
     options: {
       // Saved in raw_user_meta_data; the handle_new_auth_user trigger turns it into a USERS row
-      data: { first_name: firstName, last_name: lastName, phone },
+      data: { first_name: firstName, last_name: lastName, phone, ...(/^[0-9a-f]{32}$/.test(invite) ? { invite } : {}) },
       emailRedirectTo: `${await siteUrl()}/auth/callback?next=${encodeURIComponent(next)}`,
     },
   });

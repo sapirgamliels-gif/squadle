@@ -5,7 +5,7 @@ import { register } from "../actions";
 import { SubmitButton } from "@/components/submit-button";
 import { FormMessage } from "@/components/form-message";
 
-export function RegisterForm({ next = "/homepage" }: { next?: string }) {
+export function RegisterForm({ next = "/homepage", invite }: { next?: string; invite?: string }) {
   const [state, action] = useActionState(register, undefined);
 
   if (state?.notice) return <FormMessage notice={state.notice} />;
@@ -13,6 +13,7 @@ export function RegisterForm({ next = "/homepage" }: { next?: string }) {
   return (
     <form action={action} className="space-y-4">
       <input type="hidden" name="next" value={next} />
+      {invite && <input type="hidden" name="invite" value={invite} />}
       <div className="grid grid-cols-2 gap-3">
         <label className="block">
           <span className="sq-label">First name</span>

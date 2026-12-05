@@ -2,6 +2,9 @@
 
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { AudiencePicker, PeoplePicker, type Audience, type GroupOption } from "@/components/audience-picker";
+import { Avatar } from "@/components/avatar";
+import { InviteByPhone } from "@/components/invite-by-phone";
+import { fullName } from "@/lib/format";
 import { dayLabel, hhmm, todayIL } from "@/lib/calendar";
 import type { PlanDetail } from "@/lib/plans";
 import type { Person } from "@/lib/types";
@@ -40,6 +43,10 @@ export function PlanForm({
   });
   const [inviteGroups, setInviteGroups] = useState<number[]>([]);
   const [inviteFriends, setInviteFriends] = useState<string[]>(start?.friendIds ?? []);
+  // Found by phone, not friends yet: they get a friend request with the invite waiting on it
+  const [newFriends, setNewFriends] = useState<Person[]>([]);
+  // Not on Squadle yet: got my join link; the new plan is added to it
+  const [invitedPhones, setInvitedPhones] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [pending, startSaving] = useTransition();
 
@@ -60,7 +67,12 @@ export function PlanForm({
           const details = { title, date, time, location };
           const res = plan
             ? await updatePlan(plan.plan_id, details, audience)
-            : await createPlan(details, audience, { groupIds: inviteGroups, friendIds: inviteFriends });
+            : await createPlan(details, audience, {
+                groupIds: inviteGroups,
+                friendIds: inviteFriends,
+                newFriendIds: newFriends.map((p) => p.user_id),
+                invitePhones: invitedPhones,
+              });
           if (!res.ok) return setError(res.error);
           onSaved(plan?.plan_id ?? res.planId!);
         });
@@ -93,6 +105,43 @@ export function PlanForm({
               setInviteFriends(f);
             }}
           />
+          <InviteByPhone
+            onInvitedToSquadle={(phone) => setInvitedPhones((list) => (list.includes(phone) ? list : [...list, phone]))}
+            pickedIds={[...invitees, ...newFriends.map((p) => p.user_id)]}
+            onPick={(person, kind) =>
+              kind === "friend"
+                ? setInviteFriends((ids) => [...ids, person.user_id])
+                : setNewFriends((list) => [...list, person])
+            }
+          />
+          {invitedPhones.length > 0 && (
+            <p className="sq-muted">
+              Invited to Squadle: {invitedPhones.join(", ")}. They&apos;ll get this plan&apos;s invite once they join.
+            </p>
+          )}
+          {newFriends.length > 0 && (
+            <div className="space-y-1.5">
+              <ul className="flex flex-wrap gap-1.5">
+                {newFriends.map((p) => (
+                  <li key={p.user_id} className="flex items-center gap-1.5 rounded-full bg-white py-1 pr-2 pl-1">
+                    <Avatar user={p} size={24} />
+                    <span className="text-[15px] font-semibold">{fullName(p)}</span>
+                    <button
+                      type="button"
+                      aria-label={`Don't invite ${fullName(p)}`}
+                      className="px-1 text-muted hover:text-navy"
+                      onClick={() => setNewFriends((list) => list.filter((x) => x.user_id !== p.user_id))}
+                    >
+                      ×
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              <p className="sq-muted">
+                They&apos;ll get a friend request, and the invite once they accept.
+              </p>
+            </div>
+          )}
           <FreeTogetherHint
             invitees={invitees}
             onPick={(w) => {

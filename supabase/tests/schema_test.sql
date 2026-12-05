@@ -162,26 +162,28 @@ insert into plan_participants (plan_id, user_id, status)
 delete from plan_participants where user_id = auth.uid();
 
 \echo '=== JOIN REQUESTS'
-select request_to_join((select plan_id from plans where title = 'Pizza night'),
-                       current_date + 10, '20:00', 'My place') is not null as ben_asks;
-select request_to_join((select plan_id from plans where title = 'Pizza night'),
-                       null, null, 'Your place') is not null as ben_changes_suggestion;
-select suggested_date, suggested_location from join_suggestions;
+select request_to_join((select plan_id from plans where title = 'Pizza night'), 'Can I bring dessert?') is not null as ben_asks;
+select request_to_join((select plan_id from plans where title = 'Pizza night'), '  I''ll bring drinks ') is not null as ben_changes_message;
+select join_message from plan_participants where user_id = auth.uid();
+\echo 'EXPECT ERR the message is short'
+select request_to_join((select plan_id from plans where title = 'Pizza night'), repeat('x', 201));
 \echo 'EXPECT ERR Ben can''t approve himself'
 update plan_participants set status = 'confirmed' where user_id = auth.uid();
 set request.jwt.claim.sub = :d;
 \echo 'EXPECT ERR Dana can''t ask to join a plan she can''t see'
 select request_to_join((select plan_id from plans where host_id = :a order by plan_id limit 1));
 set request.jwt.claim.sub = :a;
-select pp.status, js.suggested_location from plan_participants pp
-  left join join_suggestions js using (participation_id) where pp.user_id = :b;
+select pp.status, pp.join_message from plan_participants pp where pp.user_id = :b;
+\echo 'EXPECT ERR the host can''t write the asker''s message'
+update plan_participants set join_message = 'hi' where user_id = :b and status = 'requested';
 select type from notifications where type = 'join_request';
 update plan_participants set status = 'rejected'
  where user_id = :b and plan_id = (select plan_id from plans where title = 'Pizza night');
 set request.jwt.claim.sub = :b;
 select type from notifications where type = 'join_rejected';
 select request_to_join((select plan_id from plans where title = 'Pizza night')) is not null as ben_asks_again;
-select count(*) as old_suggestion_gone from join_suggestions;
+select join_message is null as old_message_gone from plan_participants
+ where user_id = auth.uid() and plan_id = (select plan_id from plans where title = 'Pizza night');
 set request.jwt.claim.sub = :a;
 update plan_participants set status = 'confirmed'
  where user_id = :b and plan_id = (select plan_id from plans where title = 'Pizza night');
@@ -300,4 +302,183 @@ select save_friend_group(null, 'Hike crew');
 select save_friend_group(null, '  ');
 \echo 'EXPECT ERR a stranger as member'
 select save_friend_group((select group_id from friend_groups where name = 'Hike crew'), 'Hike crew', array[:d]::uuid[]);
+reset role;
+
+\echo '=== INVITE SOMEONE WHO ISN''T A FRIEND YET'
+\set e '''00000000-0000-0000-0000-0000000000e1'''
+\set f '''00000000-0000-0000-0000-0000000000f1'''
+\set g '''00000000-0000-0000-0000-0000000000a2'''
+\set h '''00000000-0000-0000-0000-0000000000a3'''
+insert into auth.users (id, email, raw_user_meta_data) values
+ (:e, 'eli@x.com', '{"first_name":"Eli","last_name":"E","phone":"0506000001"}'),
+ (:f, 'fay@x.com', '{"first_name":"Fay","last_name":"F","phone":"0506000002"}'),
+ (:g, 'gil@x.com', '{"first_name":"Gil","last_name":"G","phone":"0506000003"}'),
+ (:h, 'hod@x.com', '{"first_name":"Hod","last_name":"H","phone":"0506000004"}');
+set role authenticated;
+set request.jwt.claim.sub = :h;
+select send_friend_request(:e) as hod_asks_eli;
+set request.jwt.claim.sub = :e;
+select create_plan('Picnic', p_new_friend_ids => array[:f, :g]::uuid[]) as picnic \gset
+select f.addressee_id = :f as to_fay, count(*) from pending_plan_invites w join friendships f using (friendship_id) group by 1 order by 1;
+\echo '--- someone who already asked me: friends right away, invited right away'
+select invite_new_friend(:picnic, :h) as hod;
+select send_friend_request(:h) as eli_and_hod;
+set request.jwt.claim.sub = :f;
+select count(*) as fay_sees_picnic_before from plans where plan_id = :picnic;
+select count(*) as fay_participations_before from plan_participants where plan_id = :picnic;
+\echo 'EXPECT ERR only the host invites'
+select invite_new_friend(:picnic, :g);
+\echo 'EXPECT ERR no waiting invites by hand'
+insert into pending_plan_invites values ((select friendship_id from friendships where addressee_id = :f), :picnic);
+\echo '--- Fay accepts: the invite arrives'
+update friendships set status = 'accepted' where addressee_id = :f;
+select status from plan_participants where plan_id = :picnic and user_id = :f;
+select type from notifications where recipient_id = :f order by notification_id;
+select count(*) as fay_sees_picnic_after from plans where plan_id = :picnic;
+\echo '--- Gil declines: no invite'
+set request.jwt.claim.sub = :g;
+update friendships set status = 'declined' where addressee_id = :g;
+select count(*) as gil_participations from plan_participants where plan_id = :picnic;
+set request.jwt.claim.sub = :e;
+select count(*) as waiting_left from pending_plan_invites;
+\echo '--- a plan cancelled before the answer: no invite'
+select create_plan('Movie') as movie \gset
+reset role;
+delete from friendships where :h in (requester_id, addressee_id);
+set role authenticated;
+set request.jwt.claim.sub = :e;
+select invite_new_friend(:movie, :h) as hod_again;
+update plans set status = 'cancelled' where plan_id = :movie;
+set request.jwt.claim.sub = :h;
+update friendships set status = 'accepted' where addressee_id = :h;
+select count(*) as hod_in_movie from plan_participants where plan_id = :movie and user_id = :h;
+reset role;
+
+\echo '=== EVERYONE IN A PLAN SEES ITS INVITEES'
+-- Eli hosts Picnic: Fay is invited (from above), Hod is invited. Fay sees Hod's invite.
+set role authenticated;
+set request.jwt.claim.sub = :f;
+select u.first_name, pp.status from plan_participants pp join users u using (user_id)
+ where pp.plan_id = :picnic order by 1;
+reset role;
+
+\echo '=== FIND A TIME'
+set role authenticated;
+set request.jwt.claim.sub = :e;
+insert into plan_availability (plan_id, user_id, avail_date, start_time, end_time)
+values (:picnic, :e, current_date + 3, '18:00', '22:00');
+\echo 'EXPECT ERR overlapping marks'
+insert into plan_availability (plan_id, user_id, avail_date, start_time, end_time)
+values (:picnic, :e, current_date + 3, '21:00', '23:00');
+\echo 'EXPECT ERR not in the past (checked on insert, no CHECK with current_date)'
+insert into plan_availability (plan_id, user_id, avail_date, start_time, end_time)
+values (:picnic, :e, current_date - 1, '18:00', '22:00');
+\echo 'EXPECT ERR end after start'
+insert into plan_availability (plan_id, user_id, avail_date, start_time, end_time)
+values (:picnic, :e, current_date + 4, '22:00', '18:00');
+set request.jwt.claim.sub = :f;
+-- Fay (invited, not yet answered) marks; "all day" is 00:00–24:00
+insert into plan_availability (plan_id, user_id, avail_date, start_time, end_time)
+values (:picnic, :f, current_date + 3, '00:00', '24:00'), (:picnic, :f, current_date + 5, '10:00', '12:00');
+\echo 'EXPECT ERR as someone else'
+insert into plan_availability (plan_id, user_id, avail_date, start_time, end_time)
+values (:picnic, :e, current_date + 6, '10:00', '12:00');
+select u.first_name, a.start_time, a.end_time from plan_availability a join users u using (user_id)
+ where a.plan_id = :picnic order by 1, 2;
+set request.jwt.claim.sub = :g;
+\echo '--- Gil is not in the plan: sees no marks, can''t mark'
+select count(*) as gil_sees from plan_availability;
+\echo 'EXPECT ERR not in the plan'
+insert into plan_availability (plan_id, user_id, avail_date, start_time, end_time)
+values (:picnic, :g, current_date + 3, '18:00', '22:00');
+set request.jwt.claim.sub = :e;
+select type, count(*) from notifications where recipient_id = :e and type = 'availability_marked' group by 1;
+\echo '--- the host picks: marking closes, everyone in the plan hears'
+update plans set plan_date = current_date + 3, start_time = '19:30' where plan_id = :picnic;
+set request.jwt.claim.sub = :f;
+select count(*) as fay_heard from notifications where recipient_id = :f and type = 'plan_updated';
+\echo 'EXPECT ERR marking is closed'
+insert into plan_availability (plan_id, user_id, avail_date, start_time, end_time)
+values (:picnic, :f, current_date + 7, '10:00', '12:00');
+delete from plan_availability where user_id = :f;
+select count(*) as fay_marks_kept from plan_availability where user_id = :f;
+reset role;
+
+\echo '=== LOCATION SUGGESTIONS AND POLL'
+set role authenticated;
+set request.jwt.claim.sub = :f;
+insert into plan_location_suggestions (plan_id, suggested_by, location) values (:picnic, :f, ' The park ');
+\echo 'EXPECT ERR the same place twice'
+insert into plan_location_suggestions (plan_id, suggested_by, location) values (:picnic, :f, 'the park');
+set request.jwt.claim.sub = :e;
+\echo 'EXPECT ERR a poll needs 2 suggestions'
+update plans set location_poll_opened_at = now() where plan_id = :picnic;
+insert into plan_location_suggestions (plan_id, suggested_by, location) values (:picnic, :e, 'The beach');
+select type, count(*) from notifications where recipient_id = :e and type = 'location_suggested' group by 1;
+set request.jwt.claim.sub = :f;
+\echo '--- only the host opens the poll (RLS: no rows change)'
+with u as (update plans set location_poll_opened_at = now() where plan_id = :picnic returning 1) select count(*) as fay_opened from u;
+\echo 'EXPECT ERR no voting before the poll opens'
+select vote_location((select suggestion_id from plan_location_suggestions where location = 'The park'));
+set request.jwt.claim.sub = :e;
+update plans set location_poll_opened_at = now() where plan_id = :picnic;
+set request.jwt.claim.sub = :f;
+select count(*) as fay_heard_poll from notifications where recipient_id = :f and type = 'location_poll';
+select vote_location((select suggestion_id from plan_location_suggestions where location = 'The park'));
+select vote_location((select suggestion_id from plan_location_suggestions where location = 'The beach'));
+\echo 'EXPECT ERR one vote per person'
+insert into plan_location_votes values ((select suggestion_id from plan_location_suggestions where location = 'The park'), :f);
+set request.jwt.claim.sub = :e;
+select vote_location((select suggestion_id from plan_location_suggestions where location = 'The beach'));
+select s.location, count(v.user_id) as votes from plan_location_suggestions s
+  left join plan_location_votes v using (suggestion_id) group by 1 order by 2 desc, 1;
+\echo '--- the host picks the place: the poll closes'
+update plans set location = 'The beach' where plan_id = :picnic;
+select location, location_poll_opened_at is null as poll_closed from plans where plan_id = :picnic;
+set request.jwt.claim.sub = :f;
+\echo 'EXPECT ERR the poll is closed'
+select vote_location((select suggestion_id from plan_location_suggestions where location = 'The park'));
+\echo 'EXPECT ERR no suggestions once there''s a place'
+insert into plan_location_suggestions (plan_id, suggested_by, location) values (:picnic, :f, 'Somewhere');
+reset role;
+
+\echo '=== INVITATIONS TO SQUADLE'
+select plan_id as anas_plan from plans where host_id = :a order by plan_id limit 1 \gset
+set role authenticated;
+set request.jwt.claim.sub = :e;
+select create_invitation('050-777-0001', :picnic) as tok \gset
+select create_invitation('0507770001') = :'tok' as same_link;
+select phone, used_by is null as unused, (select count(*) from invitation_plans) as plans from invitations;
+\echo 'EXPECT ERR already on Squadle'
+select create_invitation('0506000002');
+\echo 'EXPECT ERR only the host attaches a plan'
+select create_invitation('0507770002', :anas_plan);
+\echo 'EXPECT ERR invitations are written only by functions'
+insert into invitations (inviter_id, phone) values (:e, '0507770003');
+set request.jwt.claim.sub = :f;
+select count(*) as fay_sees_elis_invitations from invitations;
+reset role;
+set role anon;
+select first_name, plan_titles from invitation_preview(:'tok');
+select count(*) as bad_token from invitation_preview('nope');
+reset role;
+\echo '--- someone else''s number through the link: an ordinary sign-up'
+insert into auth.users (id, email, raw_user_meta_data) values
+ ('00000000-0000-0000-0000-0000000000a4', 'x1@x.com',
+  json_build_object('first_name','X','last_name','Y','phone','0507779999','invite',:'tok')::jsonb);
+select count(*) as unrelated_requests from friendships where addressee_id = '00000000-0000-0000-0000-0000000000a4';
+\echo '--- the invited number: friend request from Eli, picnic invite waiting on it'
+\set n '''00000000-0000-0000-0000-0000000000a5'''
+insert into auth.users (id, email, raw_user_meta_data) values
+ (:n, 'new@x.com', json_build_object('first_name','Noa','last_name','N','phone','+972 50 777 0001','invite',:'tok')::jsonb);
+select f.status, (select count(*) from pending_plan_invites w where w.friendship_id = f.friendship_id) as waiting
+  from friendships f where f.addressee_id = :n and f.requester_id = :e;
+select used_by = :n as used from invitations where token = :'tok';
+set role anon;
+select count(*) as link_used_up from invitation_preview(:'tok');
+reset role;
+set role authenticated;
+set request.jwt.claim.sub = :n;
+update friendships set status = 'accepted' where addressee_id = :n;
+select status from plan_participants where plan_id = :picnic and user_id = :n;
 reset role;

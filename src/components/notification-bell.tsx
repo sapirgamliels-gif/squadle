@@ -5,28 +5,66 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState, useTransition } from "react";
 import { Avatar } from "@/components/avatar";
 import { Overlay } from "@/components/overlay";
-import { markAllRead, unreadCount } from "@/app/(app)/notification-actions";
+import { markAllRead, notificationItem, unreadCount } from "@/app/(app)/notification-actions";
 import { respondToRequest } from "@/app/(app)/profile/friend-actions";
 import { answerInvite } from "@/app/(app)/homepage/plan-actions";
 import { fullName } from "@/lib/format";
+import { createClient } from "@/lib/supabase/client";
 import type { NotificationItem } from "@/lib/notifications";
 
 /** The bell in the header and the notifications panel it opens over the current page (DECISIONS) */
-export function NotificationBell({ items, unread }: { items: NotificationItem[]; unread: number }) {
+export function NotificationBell({ items, unread, me }: { items: NotificationItem[]; unread: number; me: string }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   // Which notifications were unread when the panel opened (they stay highlighted while it's open)
   const [newIds, setNewIds] = useState<Set<number>>(new Set());
+  const [toast, setToast] = useState<NotificationItem | null>(null);
 
-  // Keep the badge fresh: check the unread count every 30 seconds while the page is visible
+  // DECISIONS "Real-time": a new notification shows at once (Supabase Realtime, RLS: mine only):
+  // the badge updates and a toast pops up for a few seconds
+  useEffect(() => {
+    const supabase = createClient();
+    let stopped = false;
+    let channel: ReturnType<typeof supabase.channel> | null = null;
+    (async () => {
+      const { data } = await supabase.auth.getSession();
+      if (stopped || !data.session) return;
+      await supabase.realtime.setAuth(data.session.access_token);
+      channel = supabase
+        .channel(`notifications-${me}`)
+        .on(
+          "postgres_changes",
+          { event: "INSERT", schema: "public", table: "notifications", filter: `recipient_id=eq.${me}` },
+          async (payload) => {
+            const id = (payload.new as { notification_id?: number }).notification_id;
+            router.refresh();
+            const item = id ? await notificationItem(id).catch(() => null) : null;
+            if (item && !stopped) setToast(item);
+          },
+        )
+        .subscribe();
+    })();
+    return () => {
+      stopped = true;
+      if (channel) void supabase.removeChannel(channel);
+    };
+  }, [me, router]);
+
+  // Fallback if the live connection drops: check the unread count now and then
   useEffect(() => {
     const timer = setInterval(async () => {
       if (document.visibilityState !== "visible") return;
       const n = await unreadCount().catch(() => unread);
       if (n !== unread) router.refresh();
-    }, 30000);
+    }, 60000);
     return () => clearInterval(timer);
   }, [router, unread]);
+
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => setToast(null), 5000);
+    return () => clearTimeout(t);
+  }, [toast]);
 
   const close = useCallback(() => setOpen(false), []);
 
@@ -51,6 +89,8 @@ export function NotificationBell({ items, unread }: { items: NotificationItem[];
           </span>
         )}
       </button>
+
+      {toast && !open && <Toast n={toast} onClose={() => setToast(null)} />}
 
       {open && (
         <Overlay title="Notifications" onClose={close}>
@@ -91,7 +131,44 @@ function text(n: NotificationItem) {
       return `${who} changed the date, time or place of ${plan}`;
     case "participant_left":
       return `${who} left ${plan}`;
+    case "availability_marked":
+      return `${who} marked availability for ${plan}`;
+    case "location_suggested":
+      return `${who} suggested a place for ${plan}`;
+    case "location_poll":
+      return `${who} wants your vote on where to go for ${plan}`;
   }
+}
+
+const hrefOf = (n: NotificationItem) =>
+  n.friendship ? "/profile" : n.plan ? `/homepage?plan=${n.plan.plan_id}` : null;
+
+/** A new notification, shown briefly under the header */
+function Toast({ n, onClose }: { n: NotificationItem; onClose: () => void }) {
+  const href = hrefOf(n);
+  const body = (
+    <span className="flex items-center gap-3">
+      {n.actor ? <Avatar user={n.actor} size={36} /> : <span className="size-9 shrink-0 rounded-full bg-lavender" />}
+      <span className="min-w-0 flex-1 leading-snug font-semibold">{text(n)}</span>
+    </span>
+  );
+  return (
+    <div
+      role="status"
+      className="fixed top-[calc(env(safe-area-inset-top)+84px)] left-1/2 z-50 flex w-[min(92vw,420px)] -translate-x-1/2 items-center gap-2 rounded-2xl bg-white p-3 text-navy shadow-[0_8px_30px_rgba(31,42,77,0.25)] motion-safe:animate-[sq-toast_0.25s_ease-out]"
+    >
+      {href ? (
+        <Link href={href} scroll={false} onClick={onClose} className="min-w-0 flex-1">
+          {body}
+        </Link>
+      ) : (
+        <div className="min-w-0 flex-1">{body}</div>
+      )}
+      <button type="button" aria-label="Dismiss" onClick={onClose} className="flex size-8 shrink-0 items-center justify-center rounded-full text-muted hover:bg-sky">
+        ×
+      </button>
+    </div>
+  );
 }
 
 /** "now", "5m", "3h", "2d", then the date */
@@ -108,7 +185,7 @@ function NotificationRow({ n, isNew, onNavigate }: { n: NotificationItem; isNew:
   const router = useRouter();
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
-  const href = n.friendship ? "/profile" : n.plan ? `/homepage?plan=${n.plan.plan_id}` : null;
+  const href = hrefOf(n);
 
   const act = (fn: () => Promise<{ ok: boolean; error?: string }>) =>
     start(async () => {

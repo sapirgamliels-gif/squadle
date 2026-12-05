@@ -27,4 +27,7 @@ export type NotificationType =
   | "join_rejected"
   | "plan_cancelled"
   | "plan_updated"
-  | "participant_left";
+  | "participant_left"
+  | "availability_marked"
+  | "location_suggested"
+  | "location_poll";

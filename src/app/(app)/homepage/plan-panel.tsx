@@ -5,21 +5,25 @@ import { useState, useTransition } from "react";
 import { Avatar } from "@/components/avatar";
 import { Overlay } from "@/components/overlay";
 import { PeoplePicker, type GroupOption } from "@/components/audience-picker";
+import { InviteByPhone } from "@/components/invite-by-phone";
 import { dayLabel, hhmm, todayIL } from "@/lib/calendar";
 import { fullName } from "@/lib/format";
-import type { PlanDetail, Suggestion } from "@/lib/plans";
+import type { PlanDetail } from "@/lib/plans";
 import type { Person } from "@/lib/types";
 import {
   answerInvite,
   answerRequest,
-  applySuggestion,
   cancelPlan,
+  inviteNewFriend,
   inviteToPlan,
   leavePlan,
   requestToJoin,
   type PlanResult,
 } from "./plan-actions";
+import { FindATime } from "./find-a-time";
+import { PlaceSection } from "./place-section";
 import { PlanForm } from "./plan-form";
+import { PlanLive } from "./plan-live";
 
 type Mode = "view" | "edit" | "invite" | "join";
 
@@ -63,6 +67,7 @@ export function PlanPanel({
 
   return (
     <Overlay title={title} onClose={onClose}>
+      {!cancelled && <PlanLive planId={plan.plan_id} />}
       <div className={`space-y-5 ${cancelled ? "opacity-70" : ""}`}>
         {cancelled && (
           <p className="rounded-2xl bg-white px-4 py-3 font-semibold text-muted">This plan was cancelled.</p>
@@ -87,6 +92,14 @@ export function PlanPanel({
           <MyActions plan={plan} mode={mode} setMode={setMode} pending={pending} run={run} friends={friends} groups={groups} />
         )}
 
+        {/* Working out the details together (DECISIONS): when, and where */}
+        {!cancelled && plan.isMember && !plan.plan_date && (
+          <FindATime plan={plan} me={plan.me} pending={pending} run={run} onSetDirectly={() => setMode("edit")} />
+        )}
+        {!cancelled && plan.isMember && !plan.location && (
+          <PlaceSection plan={plan} me={plan.me} pending={pending} run={run} onSetDirectly={() => setMode("edit")} />
+        )}
+
         {/* Who's going */}
         <section>
           <h3 className="sq-card-title mb-2">Going ({plan.confirmed.length})</h3>
@@ -103,6 +116,21 @@ export function PlanPanel({
 
         {/* The album: confirmed participants, from the plan's date (DECISIONS) */}
         {plan.myStatus === "confirmed" && !cancelled && <AlbumEntry date={plan.plan_date} planId={plan.plan_id} />}
+
+        {/* Everyone in the plan sees who's invited (DECISIONS); the host sees it below with requests */}
+        {!plan.isHost && plan.isMember && plan.invited.length > 0 && (
+          <section>
+            <h3 className="sq-card-title mb-2">Invited ({plan.invited.length})</h3>
+            <ul className="sq-card !py-1">
+              {plan.invited.map((p) => (
+                <li key={p.user_id} className="flex items-center gap-3 py-2">
+                  <Avatar user={p} size={32} />
+                  <span className="truncate font-semibold">{p.user_id === plan.me ? "You" : fullName(p)}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
 
         {/* Host only: invites waiting and join requests */}
         {plan.isHost && !cancelled && <HostPending plan={plan} pending={pending} run={run} />}
@@ -147,9 +175,6 @@ function AlbumEntry({ planId, date }: { planId: number; date: string | null }) {
 }
 
 const Open = ({ children }: { children: React.ReactNode }) => <span className="font-normal text-muted">{children}</span>;
-
-const describe = (s: Suggestion) =>
-  [s.date && dayLabel(s.date), s.time && hhmm(s.time), s.location].filter(Boolean).join(" · ");
 
 function MyActions({
   plan,
@@ -244,9 +269,9 @@ function MyActions({
     return (
       <div className="space-y-1 rounded-2xl bg-white px-4 py-3">
         <p className="font-bold">You asked to join. {plan.host.first_name} will answer.</p>
-        {plan.mySuggestion && <p className="sq-muted">You suggested: {describe(plan.mySuggestion)}</p>}
+        {plan.myMessage && <p className="sq-muted">&ldquo;{plan.myMessage}&rdquo;</p>}
         <button type="button" className="font-semibold text-blue hover:underline" onClick={() => setMode("join")}>
-          Change suggestion
+          {plan.myMessage ? "Change message" : "Add a message"}
         </button>
       </div>
     );
@@ -264,7 +289,7 @@ function MyActions({
   );
 }
 
-/** DECISIONS: a join request can suggest a date, time or place; the host decides */
+/** DECISIONS: a join request can carry an optional short message; the host decides */
 function JoinForm({
   plan,
   pending,
@@ -276,34 +301,28 @@ function JoinForm({
   run: (a: () => Promise<PlanResult>, after?: () => void) => void;
   onDone: () => void;
 }) {
-  const [date, setDate] = useState(plan.mySuggestion?.date ?? "");
-  const [time, setTime] = useState(plan.mySuggestion?.time ? hhmm(plan.mySuggestion.time) : "");
-  const [location, setLocation] = useState(plan.mySuggestion?.location ?? "");
+  const [message, setMessage] = useState(plan.myMessage ?? "");
   return (
     <form
       className="space-y-3 rounded-2xl bg-white p-4"
       onSubmit={(e) => {
         e.preventDefault();
-        run(() => requestToJoin(plan.plan_id, { date, time, location }), onDone);
+        run(() => requestToJoin(plan.plan_id, message), onDone);
       }}
     >
       <p className="font-bold">Ask {plan.host.first_name} to join</p>
-      <p className="sq-muted">
-        Want to suggest a date, time or place? <span className="whitespace-nowrap">It&apos;s optional.</span>
-      </p>
-      <div className="grid grid-cols-2 gap-2">
-        <label className="block">
-          <span className="sq-label">Date</span>
-          <input type="date" min={todayIL()} value={date} onChange={(e) => setDate(e.target.value)} className="sq-field" />
-        </label>
-        <label className="block">
-          <span className="sq-label">Time</span>
-          <input type="time" step={900} value={time} onChange={(e) => setTime(e.target.value)} className="sq-field" />
-        </label>
-      </div>
       <label className="block">
-        <span className="sq-label">Place</span>
-        <input value={location} onChange={(e) => setLocation(e.target.value)} maxLength={120} className="sq-field" />
+        <span className="sq-label">
+          Message <span className="font-normal text-muted">(optional)</span>
+        </span>
+        <textarea
+          value={message}
+          onChange={(e) => setMessage(e.target.value)}
+          maxLength={200}
+          rows={2}
+          placeholder="Can I bring a friend?"
+          className="sq-field resize-none"
+        />
       </label>
       <div className="flex gap-2">
         <button type="submit" className="sq-btn sq-btn--primary" disabled={pending}>
@@ -332,7 +351,9 @@ function InviteMore({
   run: (a: () => Promise<PlanResult>, after?: () => void) => void;
   onDone: () => void;
 }) {
-  const involved = new Set([...plan.confirmed, ...plan.pending.map((p) => p.person)].map((p) => p.user_id));
+  const involved = new Set(
+    [...plan.confirmed, ...plan.pending.map((p) => p.person), ...plan.awaitingFriends].map((p) => p.user_id),
+  );
   const available = friends.filter((f) => !involved.has(f.user_id));
   const [groupIds, setGroupIds] = useState<number[]>([]);
   const [friendIds, setFriendIds] = useState<string[]>([]);
@@ -349,6 +370,17 @@ function InviteMore({
           setGroupIds(g);
           setFriendIds(f);
         }}
+      />
+      <InviteByPhone
+        planId={plan.plan_id}
+        busy={pending}
+        pickedIds={[...involved, ...friendIds]}
+        onPick={(person, kind) =>
+          kind === "friend"
+            ? setFriendIds((ids) => [...ids, person.user_id])
+            : // Not friends yet: the friend request (with the invite waiting on it) goes out now
+              run(() => inviteNewFriend(plan.plan_id, person.user_id))
+        }
       />
       <div className="flex gap-2">
         <button
@@ -378,7 +410,8 @@ function HostPending({
 }) {
   const requests = plan.pending.filter((p) => p.status === "requested");
   const invited = plan.pending.filter((p) => p.status === "invited");
-  if (requests.length + invited.length === 0) return null;
+  const waiting = plan.awaitingFriends;
+  if (requests.length + invited.length + waiting.length === 0) return null;
   return (
     <>
       {requests.length > 0 && (
@@ -391,19 +424,7 @@ function HostPending({
                   <Avatar user={r.person} size={36} />
                   <span className="min-w-0 flex-1 truncate font-semibold">{fullName(r.person)}</span>
                 </div>
-                {r.suggestion && (
-                  <div className="flex flex-wrap items-center gap-2 rounded-xl bg-lavender px-3 py-2">
-                    <span className="min-w-0 flex-1">Suggests: {describe(r.suggestion)}</span>
-                    <button
-                      type="button"
-                      className="font-semibold text-blue hover:underline"
-                      disabled={pending}
-                      onClick={() => run(() => applySuggestion(plan.plan_id, r.suggestion!))}
-                    >
-                      Use it
-                    </button>
-                  </div>
-                )}
+                {r.message && <p className="rounded-xl bg-lavender px-3 py-2">&ldquo;{r.message}&rdquo;</p>}
                 <div className="flex gap-2">
                   <button
                     type="button"
@@ -440,6 +461,20 @@ function HostPending({
               </li>
             ))}
           </ul>
+        </section>
+      )}
+      {waiting.length > 0 && (
+        <section>
+          <h3 className="sq-card-title mb-2">Waiting on your friend request ({waiting.length})</h3>
+          <ul className="sq-card !py-1">
+            {waiting.map((p) => (
+              <li key={p.user_id} className="flex items-center gap-3 py-2">
+                <Avatar user={p} size={32} />
+                <span className="truncate font-semibold">{fullName(p)}</span>
+              </li>
+            ))}
+          </ul>
+          <p className="sq-muted mt-1.5 px-1">They get the invite once they accept.</p>
         </section>
       )}
     </>
