@@ -19,7 +19,7 @@
 |---|---|---|
 | 1 | תשתית: בסיס נתונים לפי ה-DSD, התחברות ופרופיל (F1–F2) | ✅ |
 | 2 | חברים (F3–F6) | ✅ |
-| 3 | קבוצות (F7–F10) | ⏳ |
+| 3 | קבוצות (F7–F10), ושכחתי סיסמה | ✅ |
 | 4 | תיאום ומפת חפיפות (F11–F15) | ⏳ |
 | 5 | מפגשים ואישורי הגעה (F22–F25) | ⏳ |
 | 6 | חלונות פנויים (F16–F21) | ⏳ |
@@ -36,6 +36,7 @@ supabase/migrations/
   …0004_storage.sql  באקט avatars לתמונות פרופיל
   …0005_friends.sql  חיפוש משתמשים, שליחת בקשת חברות ותצוגת הזמנה (שלב 2)
   …0006_search_by_phone.sql  חיפוש גם לפי מספר טלפון
+  …0007_groups.sql   יצירת קבוצה, קישור הצטרפות, הרשאות עמודה (שלב 3)
 supabase/tests/      בדיקות לכללים ול-RLS
 src/proxy.ts         מרענן את הסשן ומפנה אורחים למסך ההתחברות
 src/app/(auth)/      התחברות והרשמה
@@ -55,6 +56,20 @@ src/app/(app)/       המסכים של משתמש מחובר: Home · Who's free
 - אם הצד השני כבר שלח לך בקשה, לחיצה על Add מאשרת אותה מיד.
 - בקשה שנדחתה ממשיכה להופיע אצל השולח כ-Requested, כדי שלא יוכל לשלוח שוב ושוב. מי שדחה יכול להוסיף אחר כך.
 - קישור ההזמנה (`/invite/<user_id>`) נשלח בוואטסאפ. אורח רואה רק שם פרטי ותמונה, נרשם, וחוזר לקישור כדי להוסיף את מי שהזמין אותו.
+
+### קבוצות (שלב 3)
+- יוצר הקבוצה הופך למנהל. מנהל מוסיף רק מי שכבר חבר שלו, או משתף קישור הצטרפות בוואטסאפ.
+- קישור ההצטרפות (`/join/<token>`) בנוי על מזהה אקראי ולא על מספר הקבוצה, כך שאי אפשר לנחש קישורים. רק מנהלים רואים אותו, ומנהל יכול לאפס אותו, ואז הקישור הישן מפסיק לעבוד. **תוספת ל-DSD:** העמודה `FRIEND_GROUPS.invite_token`.
+- אורח שפותח קישור רואה רק את שם הקבוצה, התמונה ומספר החברים, בלי שמות.
+- רק חברי קבוצה רואים אותה. מי שיוצא מקבוצה (גם היוצר) מפסיק לראות אותה.
+- מנהל אחרון לא יכול לצאת לפני שמינה מנהל אחר. כשהחבר האחרון יוצא, הקבוצה נמחקת (לפי ה-DSD, בכל קבוצה יש לפחות חבר אחד).
+- הרשאות ברמת עמודה: חברים לא קוראים את `invite_token`, ומנהל משנה רק שם, תיאור ותמונה של הקבוצה, ורק תפקיד של חבר.
+- הלשוניות Plans, Meetups ו-Album ייבנו בשלבים 4, 5 ו-7. בינתיים עמוד הקבוצה נפתח בלשונית Members.
+
+### סיסמה
+- בהרשמה מקלידים את הסיסמה פעמיים.
+- "Forgot password?" במסך ההתחברות שולח קישור למייל, שמוביל למסך בחירת סיסמה חדשה. התשובה זהה גם למייל שאין לו חשבון, כדי שלא אפשר לבדוק מי רשום.
+- ב-Supabase בענן, שירות המייל המובנה שולח רק לחברי הצוות של הפרויקט ומעט מיילים בשעה. כדי שכל המשתמשים יקבלו מיילים צריך להגדיר SMTP (למשל Resend) ב-Authentication → Emails.
 
 ## הרצה מקומית
 
@@ -114,7 +129,7 @@ npx supabase stop
 ## פרויקט Supabase בענן
 
 1. יוצרים פרויקט ב-supabase.com.
-2. מריצים את המיגרציות: `npx supabase link` ואחריו `npx supabase db push`. אפשר גם להדביק את ארבעת קובצי ה-SQL לפי הסדר ב-SQL Editor.
+2. מריצים את המיגרציות: `npx supabase link` ואחריו `npx supabase db push`. אפשר גם להדביק את קובצי ה-SQL לפי הסדר ב-SQL Editor.
 3. ב-Authentication → URL Configuration מגדירים את Site URL, ומוסיפים `https://<הדומיין>/auth/callback` ל-Redirect URLs.
 4. התחברות עם Google (לא חובה): Authentication → Providers → Google, עם Client ID ו-Secret מ-Google Cloud.
 5. ממלאים את משתני הסביבה מ-`.env.example`.
@@ -128,7 +143,7 @@ createdb squadle_test
 ```
 
 ```bash
-for f in supabase/tests/00_supabase_stub.sql supabase/migrations/*.sql supabase/tests/rules_test.sql supabase/tests/friends_test.sql supabase/tests/phone_search_test.sql; do psql -d squadle_test -f "$f"; done
+for f in supabase/tests/00_supabase_stub.sql supabase/migrations/*.sql supabase/tests/rules_test.sql supabase/tests/friends_test.sql supabase/tests/phone_search_test.sql supabase/tests/groups_test.sql; do psql -d squadle_test -f "$f"; done
 ```
 
 כל שורה שמסומנת `EXPECT ERR` צריכה להיכשל עם הודעת השגיאה המתאימה.

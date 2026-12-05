@@ -23,7 +23,7 @@ set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000c';
 select count(*) as c_sees from friendships;
 \echo '--- A creates group'
 set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000a';
-insert into friend_groups (name, created_by) values ('ערב בירה','00000000-0000-0000-0000-00000000000a') returning group_id;
+select create_group('ערב בירה') as group_id;
 select * from group_members;
 insert into group_members (group_id,user_id) values (1,'00000000-0000-0000-0000-00000000000b');
 \echo 'EXPECT ERR add non-friend C'

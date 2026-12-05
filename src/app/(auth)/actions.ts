@@ -80,6 +80,38 @@ export async function signUp(_prev: AuthState, formData: FormData): Promise<Auth
   return { notice: `Almost there! We sent a link to ${email}. Tap it to finish signing up.` };
 }
 
+/** Forgot password: email a link that logs you in on the "choose a new password" screen */
+export async function requestPasswordReset(_prev: AuthState, formData: FormData): Promise<AuthState> {
+  const email = String(formData.get("email") ?? "").trim();
+  if (!email) return { error: "Add your email", values: { email } };
+
+  const supabase = await createClient();
+  const { error } = await supabase.auth.resetPasswordForEmail(email, {
+    redirectTo: `${await siteUrl()}/auth/callback?next=/reset-password`,
+  });
+  if (error && error.message.toLowerCase().includes("rate limit"))
+    return { error: "Too many tries. Give it a few minutes", values: { email } };
+
+  // Same answer whether or not the email has an account, so the form can't be used to check who's signed up
+  return { notice: `If ${email} has a Squadle account, a link to reset your password is on its way.` };
+}
+
+/** Choose a new password (after the reset link logged you in) */
+export async function updatePassword(_prev: AuthState, formData: FormData): Promise<AuthState> {
+  const password = String(formData.get("password") ?? "");
+  if (password.length < 6) return { error: "Your password needs at least 6 characters" };
+  if (password !== String(formData.get("confirm_password") ?? "")) return { error: "The passwords don't match" };
+
+  const supabase = await createClient();
+  const { error } = await supabase.auth.updateUser({ password });
+  if (error) {
+    if (error.message.toLowerCase().includes("different from the old"))
+      return { error: "That's your current password. Pick a new one" };
+    return { error: friendly(error.message) };
+  }
+  return { notice: "Your password is updated." };
+}
+
 export async function signOut() {
   const supabase = await createClient();
   await supabase.auth.signOut();

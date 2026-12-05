@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { requireUser } from "@/lib/auth";
 import { getFriendships } from "@/lib/friends";
+import { getMyGroups } from "@/lib/groups";
 import { Logo } from "@/components/logo";
 import { ComingSoon } from "@/components/coming-soon";
 import { PersonRow } from "@/components/person-row";
@@ -8,7 +9,10 @@ import { RequestButtons } from "./friends/request-buttons";
 
 export default async function HomePage() {
   const { supabase, user, profile } = await requireUser();
-  const { friends, incoming } = await getFriendships(supabase, user.id);
+  const [{ friends, incoming }, groups] = await Promise.all([
+    getFriendships(supabase, user.id),
+    getMyGroups(supabase, user.id),
+  ]);
 
   return (
     <>
@@ -35,17 +39,32 @@ export default async function HomePage() {
         )}
       </section>
 
-      <Link href="/friends" className="sq-card sq-card--soft mt-4 flex items-center justify-between">
-        <span>
-          <span className="sq-card-title block">Friends</span>
-          <span className="sq-muted">
-            {friends.length === 0 ? "Find your squad" : `${friends.length} ${friends.length === 1 ? "friend" : "friends"}`}
-          </span>
-        </span>
-        <span aria-hidden="true" className="text-2xl">
-          →
-        </span>
-      </Link>
+      <div className="mt-4 grid grid-cols-2 gap-3">
+        <ShortcutCard
+          href="/friends"
+          title="Friends"
+          detail={friends.length === 0 ? "Find your squad" : `${friends.length} ${friends.length === 1 ? "friend" : "friends"}`}
+        />
+        <ShortcutCard
+          href="/groups"
+          title="Groups"
+          detail={groups.length === 0 ? "Start a group" : `${groups.length} ${groups.length === 1 ? "group" : "groups"}`}
+        />
+      </div>
     </>
+  );
+}
+
+function ShortcutCard({ href, title, detail }: { href: string; title: string; detail: string }) {
+  return (
+    <Link href={href} className="sq-card sq-card--soft flex items-center justify-between gap-2">
+      <span className="min-w-0">
+        <span className="sq-card-title block">{title}</span>
+        <span className="sq-muted block truncate">{detail}</span>
+      </span>
+      <span aria-hidden="true" className="text-2xl">
+        →
+      </span>
+    </Link>
   );
 }
