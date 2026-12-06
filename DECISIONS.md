@@ -22,10 +22,13 @@ These decisions override SPEC.md wherever the two differ.
 - Register with: first name, last name, email, phone number, password. Email and phone are both unique.
 - Log in with phone number OR email, plus password.
 - Password recovery by email (standard Supabase email auth). No internal-email workaround.
+  - The emails go out through a real email provider connected to Supabase as custom SMTP (Resend recommended; setup in docs/EMAIL_SETUP.md). Supabase's built-in sender only reaches the project team.
+  - The reset link works on any phone or browser, not only the one that asked for it.
 - No SMS verification in the MVP.
 
 ## Users
 - A user's name is two fields: first name and last name.
+- Where space is short (overlap chips, the heatmap filter, Find a time columns, "Dana K.'s idea", "Dana K. invited you"), a person shows as first name + last initial: "Dana K.". Elsewhere, the full name.
 
 ## Friends & Groups
 - Friend requests must be accepted before two users become friends.
@@ -35,6 +38,7 @@ These decisions override SPEC.md wherever the two differ.
 - Friends are searched by phone number.
 - Add a friend while inviting: when inviting people to a plan (at creation or later), the host can search by phone and invite someone who isn't a friend yet. A friend request goes out with the plan invite waiting on it. Once they accept the friendship, the invite is sent (if the plan is still active). Until then they don't see the plan. If they decline, the waiting invite is dropped. The host sees them under "Waiting on your friend request".
 - Invite someone who isn't on Squadle yet: if the phone number isn't registered, an "Invite to Squadle" button opens the phone's share sheet (WhatsApp, SMS, etc.) with a personal join link. Squadle never sends SMS itself. Whoever registers through the link automatically gets a friend request from the inviter, and if the invite came from a plan, the plan invite too (waiting on the friendship, as above). Invitations are stored in their own table.
+  - In the plan, the host sees each number invited by link as pending ("Invited via link, waiting to join") until they sign up with it (or the link expires). Only the host sees it, since it shows a phone number.
   - The automatic friend request goes out only if they register with the phone number that was invited (so a forwarded link doesn't make a stranger your friend). Otherwise it's an ordinary sign-up.
   - One personal link per person invited; it works for 30 days and is used once.
 - When a friendship ends, the two people are removed from each other's private groups and visibility lists, and pending invites/requests between them are cancelled. Plans they already joined stay as they are.
@@ -51,13 +55,13 @@ These decisions override SPEC.md wherever the two differ.
 - The host can cancel an activity. All participants are notified.
 - The album of an activity is visible only to its confirmed participants.
 - A plan opens as an overlay on top of the calendar: a bottom sheet on mobile, a centered modal with a dimmed page behind it on desktop. It has its own URL (e.g. /homepage?plan=ID) so it can be shared by link.
-- A cancelled plan is shown to its participants as cancelled (greyed out). It doesn't appear in history or albums.
+- A cancelled plan is shown as cancelled (greyed out, "This plan was cancelled") to everyone who was in it when it was cancelled: the host, confirmed participants, and people who were invited or had asked to join (they get the cancellation notification, and it opens this screen). It doesn't appear in history or albums.
 - ~~When requesting to join, a friend can suggest a date, time or location.~~ Replaced by "Find a time" and location suggestions below (the JOIN_SUGGESTIONS table is removed). A join request can carry an optional short message to the host (up to 200 characters).
 - Only the host can invite people.
 - Anyone who can see a plan can see its confirmed participants. Everyone in a plan (host, invitees, participants) sees all its invitees and participants, including pending invites. (Replaces "pending invites are visible only to the host".) Join requests are visible only to the host.
 - When the host changes the date, time or location, participants are notified.
 - Someone who left a plan or was declined can request to join again, with only one pending request at a time.
-- A plan's album (photos and notes) opens on the plan's date: content can be added only from that date onward. A plan without a date has no album yet.
+- A plan's album (photos and notes) opens when the plan starts: its date and start time (Israel time). A plan with a date but no time opens at the start of that day. A plan without a date has no album yet. A plan shows in Memories from the same moment.
 
 ## Finding a time for a plan (when it has no date yet)
 - Happens after the plan is created. A plan without a date shows a "Find a time" section.
@@ -74,7 +78,7 @@ These decisions override SPEC.md wherever the two differ.
 ## Location suggestions (when a plan has no location yet)
 - Anyone in the plan (host, invitees, participants) can suggest a location. Suggestions appear as a list inside the plan, with who suggested each one.
 - The host has two separate paths:
-  - **Decide:** the host sets the location directly: types it, or taps one of the suggestion cards and confirms ("Go with Rooftop bar?"). No poll. Everyone in the plan is notified.
+  - **Decide:** the host sets the location directly: types it, or taps one of the suggestion cards and confirms ("Go with Rooftop bar?"). No poll. Everyone in the plan is notified, and the notification names the place ("Dana picked Rooftop bar for Friday drinks").
   - **Send a poll** (at least 2 suggestions): from that moment the group decides. The host votes like everyone else and can't pick or type the place. Suggestions can't be added or removed while the poll is out.
 - The poll ends when everyone in the plan (host, confirmed and invited) has voted, or when the host taps "End poll". It is also checked when someone leaves or declines.
 - The option with the most votes becomes the plan's location automatically, and everyone in the plan (the host too) is notified that the poll is over.
@@ -89,6 +93,7 @@ These decisions override SPEC.md wherever the two differ.
 
 ## Overlap (heatmap)
 - Homepage calendar heatmap: by default it includes all friends whose free time I'm allowed to see. A filter above the calendar narrows it to a Friend Group or to specific friends.
+- The filter choice is remembered after a reload (on that browser, for that user). A group that was deleted or a friend who was removed drops out of it.
 - In plan creation: after the host picks invitees, show when all of them are free.
 
 ## Notifications
@@ -116,6 +121,10 @@ Design the database as a relational model normalized to 3NF:
 - SPEC.md section 3.4 (Shared Albums & Activity History) is the last section of the spec.
 - The database is rebuilt from scratch for the new design (the cloud database holds test data only).
 - The DSD in docs/DSD.md is approved.
+
+## Speed
+- The app's server (Vercel functions) runs in the same region as the database (Supabase, Singapore: Vercel region `sin1`), so each database query is a short local hop instead of a trip across the world.
+- Every button that waits for the server shows it's working (a spinner, and it can't be pressed twice). Where it's safe, the result shows right away and the server confirms it (votes, marking free time, I'm in / Can't make it, leaving, asking to join, the host answering a request, suggesting or removing a place); if the server refuses, it goes back and the error shows.
 
 ## Later (not now)
 - At the end of the project: a cool animated page that shows the full ERD/DSD of the app.

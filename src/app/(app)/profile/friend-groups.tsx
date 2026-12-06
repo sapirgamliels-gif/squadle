@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { deleteGroup, saveGroup } from "./friend-actions";
 import { Avatar } from "@/components/avatar";
-import { fullName } from "@/lib/format";
+import { fullName, shortName } from "@/lib/format";
 import type { FriendGroup, FriendLink } from "@/lib/friends";
 
 /**
@@ -51,7 +51,7 @@ export function FriendGroups({ groups, friends }: { groups: FriendGroup[]; frien
 }
 
 function memberLine(g: FriendGroup, friends: FriendLink[]) {
-  const names = friends.filter((f) => g.member_ids.includes(f.person.user_id)).map((f) => f.person.first_name);
+  const names = friends.filter((f) => g.member_ids.includes(f.person.user_id)).map((f) => shortName(f.person));
   if (names.length === 0) return "No one yet";
   return names.length <= 3 ? names.join(", ") : `${names.slice(0, 3).join(", ")} +${names.length - 3}`;
 }
@@ -117,7 +117,7 @@ function GroupEditor({ group, friends, onDone }: { group?: FriendGroup; friends:
         </p>
       )}
       <div className="flex gap-2">
-        <button type="submit" className="sq-btn sq-btn--primary" disabled={pending}>
+        <button type="submit" className="sq-btn sq-btn--primary" disabled={pending} aria-busy={pending && !confirmDelete}>
           {pending ? "Saving…" : "Save group"}
         </button>
         <button type="button" className="sq-btn sq-btn--ghost" onClick={onDone} disabled={pending}>
@@ -132,6 +132,7 @@ function GroupEditor({ group, friends, onDone }: { group?: FriendGroup; friends:
               type="button"
               className="sq-btn sq-btn--sm sq-btn--ghost"
               disabled={pending}
+              aria-busy={pending}
               onClick={() =>
                 start(async () => {
                   const res = await deleteGroup(group.group_id);

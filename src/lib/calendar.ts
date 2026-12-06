@@ -11,6 +11,28 @@ export function todayIL(): Ymd {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jerusalem" }).format(new Date());
 }
 
+/** Now in Israel, as "YYYY-MM-DD HH:MM" (sorts and compares as text) */
+export function nowIL(): string {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Jerusalem",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(new Date());
+  const get = (t: string) => parts.find((p) => p.type === t)?.value ?? "";
+  return `${get("year")}-${get("month")}-${get("day")} ${get("hour")}:${get("minute")}`;
+}
+
+/** When a plan starts, Israel time: its date and time, or the start of the day without a time */
+export const planStart = (date: Ymd, time: string | null) => `${date} ${(time ?? "00:00").slice(0, 5)}`;
+
+/** Has the plan started? (DECISIONS: the album opens then) */
+export const hasStarted = (date: Ymd | null, time: string | null, now = nowIL()) =>
+  date !== null && planStart(date, time) <= now;
+
 /** "2026-12" → { year, month }; anything else → the current month */
 export function parseMonth(value: string | undefined | null, today = todayIL()) {
   const m = /^(\d{4})-(\d{2})$/.exec(value ?? "");
@@ -58,3 +80,7 @@ export const hhmm = (time: string) => time.slice(0, 5);
 /** "18:00" → minutes since midnight */
 export const minutes = (time: string) => +time.slice(0, 2) * 60 + +time.slice(3, 5);
 export const fromMinutes = (m: number) => `${pad(Math.floor(m / 60))}:${pad(m % 60)}`;
+
+/** When the album opens, for people: "Tuesday 15 December at 20:00", or just the day without a time */
+export const albumOpensLabel = (date: Ymd, time: string | null) =>
+  time ? `${dayLabel(date)} at ${hhmm(time)}` : dayLabel(date);

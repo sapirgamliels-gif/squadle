@@ -555,3 +555,65 @@ set request.jwt.claim.sub = :n;
 update friendships set status = 'accepted' where addressee_id = :n;
 select status from plan_participants where plan_id = :picnic and user_id = :n;
 reset role;
+
+\echo '=== FIXES: the album opens when the plan starts'
+set role authenticated;
+set request.jwt.claim.sub = :e;
+\echo '--- a plan that already started today: the album is open'
+select create_plan('Breakfast today', (now() at time zone 'Asia/Jerusalem')::date, '00:00') as breakfast \gset
+insert into plan_notes (plan_id, author_id, body) values (:breakfast, :e, 'Pancakes!');
+\echo '--- a plan later today: closed until it starts (needs Israel time before 23:59)'
+select create_plan('Late show', (now() at time zone 'Asia/Jerusalem')::date, '23:59') as late \gset
+\echo 'EXPECT ERR the album opens when the plan starts, not at midnight'
+insert into plan_notes (plan_id, author_id, body) values (:late, :e, 'Too early');
+\echo '--- start times are read as Israel time'
+reset role;
+do $$ begin
+  if private.plan_starts_at('2026-07-01', '20:00') <> timestamptz '2026-07-01 20:00+03' then
+    raise exception 'plan_starts_at should read the date and time as Israel time (summer)';
+  end if;
+  if private.plan_starts_at('2026-12-01', null) <> timestamptz '2026-12-01 00:00+02' then
+    raise exception 'a plan with no time starts at the beginning of its day, Israel time (winter)';
+  end if;
+end $$;
+
+\echo '=== FIXES: a cancelled plan shows to the people who were invited'
+set role authenticated;
+set request.jwt.claim.sub = :e;
+select create_plan('Bowling night', p_invite_friend_ids => array[:f]::uuid[]) as bowling \gset
+update plans set status = 'cancelled' where plan_id = :bowling;
+set request.jwt.claim.sub = :f;
+do $$ begin
+  if (select count(*) from plans where title = 'Bowling night' and status = 'cancelled') <> 1 then
+    raise exception 'an invitee who never answered should still see the cancelled plan';
+  end if;
+  if not exists (select 1 from notifications n join plans p using (plan_id)
+                 where p.title = 'Bowling night' and n.type = 'plan_cancelled') then
+    raise exception 'the invitee should hear about the cancellation, with the plan readable';
+  end if;
+end $$;
+\echo 'EXPECT ERR no answering an invite to a cancelled plan'
+update plan_participants set status = 'confirmed' where plan_id = :bowling and user_id = :f;
+
+\echo '=== FIXES: when the host sets the place, everyone hears which place'
+set request.jwt.claim.sub = :e;
+select create_plan('Brunch', p_invite_friend_ids => array[:f]::uuid[]) as brunch \gset
+update plans set location = 'Cafe Nona' where plan_id = :brunch;
+update plans set plan_date = (now() at time zone 'Asia/Jerusalem')::date + 2 where plan_id = :brunch;
+reset role;
+do $$
+declare v_plan bigint := (select max(plan_id) from plans where title = 'Brunch');
+        v_eli uuid := '00000000-0000-0000-0000-0000000000e1';
+        v_fay uuid := '00000000-0000-0000-0000-0000000000f1';
+begin
+  if (select count(*) from notifications where plan_id = v_plan and recipient_id = v_fay
+        and type = 'location_decided' and actor_id = v_eli) <> 1 then
+    raise exception 'the invitee should hear once that the host picked the place';
+  end if;
+  if (select count(*) from notifications where plan_id = v_plan and recipient_id = v_fay and type = 'plan_updated') <> 1 then
+    raise exception 'only the new date should be a general "plan updated"';
+  end if;
+  if exists (select 1 from notifications where plan_id = v_plan and recipient_id = v_eli) then
+    raise exception 'the host isn''t told about their own change';
+  end if;
+end $$;

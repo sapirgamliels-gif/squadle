@@ -208,7 +208,7 @@ export function PlanForm({
         </p>
       )}
       <div className="flex gap-2">
-        <button type="submit" className="sq-btn sq-btn--primary" disabled={pending}>
+        <button type="submit" className="sq-btn sq-btn--primary" disabled={pending} aria-busy={pending}>
           {pending ? "Saving…" : plan ? "Save changes" : "Make the plan"}
         </button>
         <button type="button" className="sq-btn sq-btn--ghost" onClick={onCancel} disabled={pending}>

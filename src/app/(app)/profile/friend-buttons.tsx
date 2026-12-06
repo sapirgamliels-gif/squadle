@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useOptimistic, useState, useTransition } from "react";
 import { removeFriendship, respondToRequest } from "./friend-actions";
 
 /** Accept or decline, right where the request shows up */
@@ -8,11 +8,23 @@ export function RequestButtons({ friendshipId, name }: { friendshipId: number; n
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
 
+  // The answer shows at once; the row moves to "Your friends" (or goes) when the server confirms
+  const [answer, setAnswer] = useOptimistic<boolean | null>(null);
+
   const respond = (accept: boolean) =>
     start(async () => {
+      setError(null);
+      setAnswer(accept);
       const result = await respondToRequest(friendshipId, accept);
       if (!result.ok) setError(result.error);
     });
+
+  if (answer !== null)
+    return (
+      <span className={`sq-tag ${answer ? "sq-tag--free" : "sq-tag--soft"}`} aria-live="polite">
+        {answer ? "Friends ✓" : "Declined"}
+      </span>
+    );
 
   return (
     <div className="flex flex-col items-end gap-1">
@@ -74,9 +86,10 @@ export function RemoveButton({
         type="button"
         className="sq-btn sq-btn--sm sq-btn--ghost"
         disabled={pending}
+        aria-busy={pending}
         onClick={() => start(async () => void (await removeFriendship(friendshipId)))}
       >
-        {pending ? "…" : confirmLabel}
+        {confirmLabel}
       </button>
       <button type="button" className="sq-muted cursor-pointer hover:underline" onClick={() => setAsking(false)}>
         Keep

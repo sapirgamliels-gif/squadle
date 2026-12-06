@@ -26,3 +26,9 @@ export function formatDayTime(value: string | Date) {
 export function fullName(u: { first_name: string; last_name: string }) {
   return `${u.first_name} ${u.last_name}`.trim();
 }
+
+/** "Dana K.": first name and last initial, where a full name doesn't fit (chips, columns, "Dana K.'s idea") */
+export function shortName(u: { first_name: string; last_name: string }) {
+  const initial = u.last_name.trim().charAt(0).toUpperCase();
+  return initial ? `${u.first_name.trim()} ${initial}.` : u.first_name.trim();
+}

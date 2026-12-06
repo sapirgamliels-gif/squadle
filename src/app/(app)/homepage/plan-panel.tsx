@@ -1,13 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useTransition } from "react";
+import { useOptimistic, useState, useTransition } from "react";
 import { Avatar } from "@/components/avatar";
 import { Overlay } from "@/components/overlay";
 import { PeoplePicker, type GroupOption } from "@/components/audience-picker";
 import { InviteByPhone } from "@/components/invite-by-phone";
-import { dayLabel, hhmm, todayIL } from "@/lib/calendar";
-import { fullName } from "@/lib/format";
+import { albumOpensLabel, dayLabel, hasStarted, hhmm } from "@/lib/calendar";
+import { fullName, shortName } from "@/lib/format";
+import { formatPhone } from "@/lib/phone";
+import { useBusy } from "@/lib/use-busy";
 import type { PlanDetail } from "@/lib/plans";
 import type { Person } from "@/lib/types";
 import {
@@ -18,18 +20,17 @@ import {
   inviteToPlan,
   leavePlan,
   requestToJoin,
-  type PlanResult,
 } from "./plan-actions";
 import { FindATime } from "./find-a-time";
 import { PlaceSection } from "./place-section";
 import { PlanForm } from "./plan-form";
 import { PlanLive } from "./plan-live";
+import { meIn, without, type Patch, type Run } from "./plan-run";
 
 type Mode = "view" | "edit" | "invite" | "join";
 
-/** A plan, opened over the calendar with its own link (/homepage?plan=ID) */
 export function PlanPanel({
-  plan,
+  plan: fromServer,
   friends,
   groups,
   onClose,
@@ -42,15 +43,25 @@ export function PlanPanel({
   const [mode, setMode] = useState<Mode>("view");
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
+  // The plan as it will be once the action lands; back to the server's version when it does (or fails)
+  const [plan, applyOptimistic] = useOptimistic(fromServer, (p: PlanDetail, patch: Patch) => patch(p));
+  const busy = useBusy();
   const cancelled = plan.status === "cancelled";
 
-  const run = (action: () => Promise<PlanResult>, after?: () => void) =>
+  const run: Run = (action, after, optimistic) => {
+    const done = busy.begin();
     start(async () => {
       setError(null);
-      const res = await action();
-      if (!res.ok) return setError(res.error);
-      after?.();
+      if (optimistic) applyOptimistic(optimistic);
+      try {
+        const res = await action();
+        if (!res.ok) return setError(res.error);
+        after?.();
+      } finally {
+        done();
+      }
     });
+  };
 
   const title = (
     <span className={cancelled ? "text-muted line-through" : ""}>
@@ -68,9 +79,18 @@ export function PlanPanel({
   return (
     <Overlay title={title} onClose={onClose}>
       {!cancelled && <PlanLive planId={plan.plan_id} />}
-      <div className={`space-y-5 ${cancelled ? "opacity-70" : ""}`}>
+      <div
+        className={`space-y-5 ${cancelled ? "opacity-70" : ""}`}
+        onClickCapture={busy.capture}
+        onSubmitCapture={busy.capture}
+      >
         {cancelled && (
-          <p className="rounded-2xl bg-white px-4 py-3 font-semibold text-muted">This plan was cancelled.</p>
+          <div className="rounded-2xl bg-white px-4 py-3">
+            <p className="font-bold">This plan was cancelled</p>
+            <p className="sq-muted">
+              {plan.isHost ? "You called it off." : `${shortName(plan.host)} called it off.`} It stays here so you know.
+            </p>
+          </div>
         )}
 
         {/* Details */}
@@ -115,7 +135,7 @@ export function PlanPanel({
         </section>
 
         {/* The album: confirmed participants, from the plan's date (DECISIONS) */}
-        {plan.myStatus === "confirmed" && !cancelled && <AlbumEntry date={plan.plan_date} planId={plan.plan_id} />}
+        {plan.myStatus === "confirmed" && !cancelled && <AlbumEntry date={plan.plan_date} time={plan.start_time} planId={plan.plan_id} />}
 
         {/* Everyone in the plan sees who's invited (DECISIONS); the host sees it below with requests */}
         {!plan.isHost && plan.isMember && plan.invited.length > 0 && (
@@ -151,8 +171,9 @@ function Detail({ icon, children }: { icon: string; children: React.ReactNode })
     </p>
   );
 }
-function AlbumEntry({ planId, date }: { planId: number; date: string | null }) {
-  const opened = date !== null && date <= todayIL();
+function AlbumEntry({ planId, date, time }: { planId: number; date: string | null; time: string | null }) {
+  // DECISIONS: the album opens when the plan starts (its date and time, or the start of the day)
+  const opened = hasStarted(date, time);
   return (
     <section className="sq-card sq-card--soft flex items-center gap-3 !py-3.5">
       <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="shrink-0 text-violet">
@@ -167,7 +188,7 @@ function AlbumEntry({ planId, date }: { planId: number; date: string | null }) {
         </>
       ) : (
         <span className="text-muted">
-          {date ? `The album opens on ${dayLabel(date)}.` : "The album opens once the plan has a date."}
+          {date ? `The album opens when the plan starts: ${albumOpensLabel(date, time)}.` : "The album opens once the plan has a date."}
         </span>
       )}
     </section>
@@ -189,7 +210,7 @@ function MyActions({
   mode: Mode;
   setMode: (m: Mode) => void;
   pending: boolean;
-  run: (a: () => Promise<PlanResult>, after?: () => void) => void;
+  run: Run;
   friends: Person[];
   groups: GroupOption[];
 }) {
@@ -230,12 +251,29 @@ function MyActions({
   if (plan.myStatus === "invited")
     return (
       <div className="space-y-2">
-        <p className="font-semibold">{plan.host.first_name} invited you.</p>
+        <p className="font-semibold">{shortName(plan.host)} invited you.</p>
         <div className="grid grid-cols-2 gap-2">
-          <button type="button" className="sq-btn sq-btn--confirm" disabled={pending} onClick={() => run(() => answerInvite(plan.plan_id, true))}>
+          <button type="button" className="sq-btn sq-btn--confirm" disabled={pending} onClick={() =>
+              run(() => answerInvite(plan.plan_id, true), undefined, (p) => {
+                const me = meIn(p);
+                return {
+                  ...p,
+                  myStatus: "confirmed",
+                  invited: without(p.invited, p.me),
+                  confirmed: me ? [...without(p.confirmed, p.me), me] : p.confirmed,
+                };
+              })
+            }>
             I&apos;m in
           </button>
-          <button type="button" className="sq-btn sq-btn--ghost" disabled={pending} onClick={() => run(() => answerInvite(plan.plan_id, false))}>
+          <button type="button" className="sq-btn sq-btn--ghost" disabled={pending} onClick={() =>
+              run(() => answerInvite(plan.plan_id, false), undefined, (p) => ({
+                ...p,
+                myStatus: "declined",
+                isMember: false,
+                invited: without(p.invited, p.me),
+              }))
+            }>
             Can&apos;t make it
           </button>
         </div>
@@ -248,7 +286,14 @@ function MyActions({
         <span className="font-bold">You&apos;re going</span>
         {confirming ? (
           <span className="flex items-center gap-3">
-            <button type="button" className="sq-btn sq-btn--sm sq-btn--ghost" disabled={pending} onClick={() => run(() => leavePlan(plan.plan_id))}>
+            <button type="button" className="sq-btn sq-btn--sm sq-btn--ghost" disabled={pending} onClick={() =>
+                run(() => leavePlan(plan.plan_id), () => setConfirming(false), (p) => ({
+                  ...p,
+                  myStatus: "left",
+                  isMember: false,
+                  confirmed: without(p.confirmed, p.me),
+                }))
+              }>
               Yes, leave
             </button>
             <button type="button" className="sq-muted hover:underline" onClick={() => setConfirming(false)}>
@@ -268,7 +313,7 @@ function MyActions({
   if (plan.myStatus === "requested")
     return (
       <div className="space-y-1 rounded-2xl bg-white px-4 py-3">
-        <p className="font-bold">You asked to join. {plan.host.first_name} will answer.</p>
+        <p className="font-bold">You asked to join. {shortName(plan.host)} will answer.</p>
         {plan.myMessage && <p className="sq-muted">&ldquo;{plan.myMessage}&rdquo;</p>}
         <button type="button" className="font-semibold text-blue hover:underline" onClick={() => setMode("join")}>
           {plan.myMessage ? "Change message" : "Add a message"}
@@ -298,7 +343,7 @@ function JoinForm({
 }: {
   plan: PlanDetail;
   pending: boolean;
-  run: (a: () => Promise<PlanResult>, after?: () => void) => void;
+  run: Run;
   onDone: () => void;
 }) {
   const [message, setMessage] = useState(plan.myMessage ?? "");
@@ -307,10 +352,14 @@ function JoinForm({
       className="space-y-3 rounded-2xl bg-white p-4"
       onSubmit={(e) => {
         e.preventDefault();
-        run(() => requestToJoin(plan.plan_id, message), onDone);
+        run(() => requestToJoin(plan.plan_id, message), onDone, (p) => ({
+          ...p,
+          myStatus: "requested",
+          myMessage: message.trim() || null,
+        }));
       }}
     >
-      <p className="font-bold">Ask {plan.host.first_name} to join</p>
+      <p className="font-bold">Ask {shortName(plan.host)} to join</p>
       <label className="block">
         <span className="sq-label">
           Message <span className="font-normal text-muted">(optional)</span>
@@ -348,7 +397,7 @@ function InviteMore({
   friends: Person[];
   groups: GroupOption[];
   pending: boolean;
-  run: (a: () => Promise<PlanResult>, after?: () => void) => void;
+  run: Run;
   onDone: () => void;
 }) {
   const involved = new Set(
@@ -406,12 +455,13 @@ function HostPending({
 }: {
   plan: PlanDetail;
   pending: boolean;
-  run: (a: () => Promise<PlanResult>, after?: () => void) => void;
+  run: Run;
 }) {
   const requests = plan.pending.filter((p) => p.status === "requested");
   const invited = plan.pending.filter((p) => p.status === "invited");
   const waiting = plan.awaitingFriends;
-  if (requests.length + invited.length + waiting.length === 0) return null;
+  const links = plan.linkInvites;
+  if (requests.length + invited.length + waiting.length + links.length === 0) return null;
   return (
     <>
       {requests.length > 0 && (
@@ -430,7 +480,13 @@ function HostPending({
                     type="button"
                     className="sq-btn sq-btn--sm sq-btn--confirm"
                     disabled={pending}
-                    onClick={() => run(() => answerRequest(r.participation_id, true))}
+                    onClick={() =>
+                      run(() => answerRequest(r.participation_id, true), undefined, (p) => ({
+                        ...p,
+                        pending: p.pending.filter((x) => x.participation_id !== r.participation_id),
+                        confirmed: [...without(p.confirmed, r.person.user_id), r.person],
+                      }))
+                    }
                     aria-label={`Accept ${fullName(r.person)}`}
                   >
                     Accept
@@ -439,7 +495,13 @@ function HostPending({
                     type="button"
                     className="sq-btn sq-btn--sm sq-btn--ghost"
                     disabled={pending}
-                    onClick={() => run(() => answerRequest(r.participation_id, false))}
+                    onClick={() =>
+                      run(() => answerRequest(r.participation_id, false), undefined, (p) => ({
+                        ...p,
+                        pending: p.pending.filter((x) => x.participation_id !== r.participation_id),
+                        confirmed: p.confirmed,
+                      }))
+                    }
                     aria-label={`Decline ${fullName(r.person)}`}
                   >
                     Decline
@@ -475,6 +537,28 @@ function HostPending({
             ))}
           </ul>
           <p className="sq-muted mt-1.5 px-1">They get the invite once they accept.</p>
+        </section>
+      )}
+      {links.length > 0 && (
+        <section>
+          <h3 className="sq-card-title mb-2">Invited via link ({links.length})</h3>
+          <ul className="sq-card !py-1">
+            {links.map((l) => (
+              <li key={l.phone} className="flex items-center gap-3 py-2">
+                <span
+                  aria-hidden="true"
+                  className="flex size-8 shrink-0 items-center justify-center rounded-full border-2 border-dashed border-muted/50 text-[15px]"
+                >
+                  ✉️
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-semibold">{formatPhone(l.phone)}</span>
+                  <span className="sq-muted block">Invited via link, waiting to join</span>
+                </span>
+              </li>
+            ))}
+          </ul>
+          <p className="sq-muted mt-1.5 px-1">They get the invite once they sign up with this number.</p>
         </section>
       )}
     </>

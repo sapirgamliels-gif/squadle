@@ -1,9 +1,11 @@
+import { cookies } from "next/headers";
 import { requireUser } from "@/lib/auth";
 import { addMonths, monthGrid, monthKey, parseMonth, todayIL } from "@/lib/calendar";
 import { getFriendships, getMyGroups } from "@/lib/friends";
 import { getPlanDetail } from "@/lib/plans";
 import type { ParticipationStatus, PlanStatus, Visibility } from "@/lib/types";
 import { Calendar } from "./calendar";
+import { OVERLAP_COOKIE, readOverlapFilter } from "./overlap-filter";
 import type { CalendarPlan, CalendarSlot } from "./types";
 
 type SlotRow = Omit<CalendarSlot, "group_ids" | "friend_ids"> & {
@@ -78,6 +80,9 @@ export default async function HomePage({ searchParams }: PageProps<"/homepage">)
   const plans = (datedRes.data ?? []).map(toCalendarPlan).sort(byTime);
   const undated = (undatedRes.data ?? []).map(toCalendarPlan);
 
+  // The heatmap filter I picked last time (DECISIONS: remembered after a reload)
+  const overlapFilter = readOverlapFilter((await cookies()).get(OVERLAP_COOKIE)?.value, user.id);
+
   const prev = addMonths(year, month, -1);
   const next = addMonths(year, month, 1);
 
@@ -98,6 +103,7 @@ export default async function HomePage({ searchParams }: PageProps<"/homepage">)
       monthParam={typeof params.month === "string" ? params.month : null}
       openPlan={openPlan}
       planNotFound={planParam !== null && !openPlan}
+      overlapFilter={overlapFilter}
     />
   );
 }

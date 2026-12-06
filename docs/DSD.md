@@ -211,7 +211,7 @@ Rules: only people in the plan mark, only their own time, only while the plan is
 | body | text | NN |
 | created_at | timestamptz | NN |
 
-Rules for 13–14: only `confirmed` participants view and add; not on a cancelled plan; only from the plan's date onward ("during and after the event"). The author or the host can delete.
+Rules for 13–14: only `confirmed` participants view and add; not on a cancelled plan; only once the plan starts ("during and after the event"): its date and start time, Israel time, or the start of its day when it has no time (`private.album_is_open`). The author or the host can delete.
 
 ### 15. NOTIFICATIONS — the in-app notifications panel
 | Column | Type | Keys / rules |
@@ -316,7 +316,7 @@ Rule: only the plan's host, for their own invitation.
 - **Calendar day cells:** my plans (participations that are `confirmed`, `invited` or `requested`), my free slots, and friends' free slots I can see, for the month shown.
 - **Heatmap:** for each date and time window, how many of the friends in the current filter (all visible friends, a Friend Group, or chosen friends) have overlapping visible free slots. Highlighted where 2 or more are free.
 - **"When are all invitees free" (plan creation):** the intersection of the invitees' free slots that the host is allowed to see.
-- **History / archive:** plans whose date has passed, not cancelled, where I was `confirmed`.
+- **History / archive:** plans that have started (date + start time), not cancelled, where I was `confirmed`.
 - **Unread count on the bell:** NOTIFICATIONS where read_at is null.
 - **Find a time:** per day, the most people free at the same time (month view); per hour, how many people in the plan are free the whole hour and who (from PLAN_AVAILABILITY of current members), the best hours, and who hasn't marked yet.
 - **Poll results:** votes per suggestion, the leaders (`location_poll_leaders()`), who voted. Poll state: none / open (opened_at set, closed_at null) / tied (closed_at set), only while there's no location.
@@ -327,7 +327,7 @@ Rule: only the plan's host, for their own invitation.
 - FRIENDSHIPS: only the two people involved.
 - FRIEND_GROUPS, FRIEND_GROUP_MEMBERS: only the owner. Members can't see that they're on a list.
 - FREE_SLOTS and their visibility tables: the owner, plus viewers allowed by the visibility rule (viewers see the slot, not the audience list).
-- PLANS: the host and confirmed participants always; while active, also anyone with a participation row (invited, requested, or who declined, was declined or left, so they can ask again) and anyone allowed by the visibility rule. A cancelled plan is seen only by the host and confirmed participants. Visibility tables: host only.
+- PLANS: the host and confirmed participants always; while active, also anyone with a participation row (invited, requested, or who declined, was declined or left, so they can ask again) and anyone allowed by the visibility rule. A cancelled plan is seen by the host, confirmed participants, and whoever was invited or asking to join when it was cancelled (they were told, and see it as cancelled). Visibility tables: host only.
 - PLAN_PARTICIPANTS: the host sees all rows; everyone in the plan also sees invitees; others who can see the plan see confirmed participants; each person sees their own row. Join requests (and their message): the host and the person asking.
 - PENDING_PLAN_INVITES: the host only.
 - PLAN_AVAILABILITY, PLAN_LOCATION_SUGGESTIONS, PLAN_LOCATION_VOTES: everyone in the plan reads; each person writes only their own rows.
