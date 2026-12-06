@@ -63,13 +63,38 @@ No domain? See "Without a domain" at the end.
 
 Steps 6 and 7 can also be done from here through the Supabase API, once step 5 is saved. Just ask.
 
-## Without a domain
+## Without a domain: Brevo (free, 300 emails a day)
 
-**Brevo** (free, 300 emails a day) can send from an address you verify by email, such as a Gmail
-address, with no domain needed. Sign up at https://brevo.com, then go to **Senders → Add a sender**
-and confirm the email they send you. Under **SMTP & API**, copy the SMTP login and create an SMTP key.
-In Supabase step 5 use: Host `smtp-relay.brevo.com`, Port `587`, Username = the SMTP login,
-Password = the SMTP key, Sender email = the address you verified. The other steps stay the same.
+Brevo can send without a domain of your own. You verify a normal address (for example a Gmail
+address), and Brevo sends from it.
 
-The catch: mail "from" a Gmail address sent through another service is more likely to land in spam.
-It's fine for now, and a domain with Resend is the long-term fix.
+1. **Create the account.** Sign up at https://brevo.com. It asks a few questions about your
+   business; any honest answer is fine.
+2. **Add a sender.** Go to **Senders, Domains & Dedicated IPs → Senders → Add a sender**. From name
+   `Squadle`, From email: your address. Brevo emails you a code; enter it.
+3. **Get the SMTP details.** Go to **SMTP & API → SMTP**. Copy the **Login** (it looks like
+   `xxxx@smtp-brevo.com`, not your own email). Click **Generate a new SMTP key**, name it `Supabase`,
+   and copy it. It's shown only once.
+4. **Connect it in Supabase.** In the Squadle project, go to **Authentication → Emails → SMTP Settings**
+   and turn on **Enable custom SMTP**:
+   | Field | Value |
+   |---|---|
+   | Sender email | the address you verified in step 2 |
+   | Sender name | `Squadle` |
+   | Host | `smtp-relay.brevo.com` |
+   | Port | `587` |
+   | Username | the Login from step 3 |
+   | Password | the SMTP key from step 3 |
+   | Minimum interval between emails | `60` seconds (leave it) |
+
+   Click **Save**.
+5. Do steps 6–9 from the Resend steps above: raise the limit, paste the template, check the URLs, test.
+
+**What to expect:** Gmail, Yahoo and Outlook don't accept mail "from" a Gmail address that was sent by
+another service. So Brevo automatically replaces the sender address with one of its own (on
+`brevosend.com`). The email still arrives and still says "Squadle", but the address under the name
+looks odd, and the first emails may land in spam. That's fine for password resets. A domain of
+your own (with Resend or Brevo) is the long-term fix.
+
+If the test email never shows up in **Brevo → Transactional → Logs**, Brevo may still be reviewing
+the new account. Check your inbox for a message from Brevo, or contact their support.
