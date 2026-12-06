@@ -137,10 +137,11 @@ Rule: the user must be an accepted friend of the slot's owner.
 | location | text | optional |
 | visibility | text | NN, CHECK in (`all_friends`, `custom`) |
 | status | text | NN, CHECK in (`active`, `cancelled`) |
-| location_poll_opened_at | timestamptz | when the host opened a location poll; null = no poll |
+| location_poll_opened_at | timestamptz | when the host sent a location poll; null = no poll |
+| location_poll_closed_at | timestamptz | when the poll ended in a tie (the host picks between the tied places); null while voting. CHECK: only with opened_at. Set only by the database |
 | created_at | timestamptz | NN |
 
-Rules: a plan can start with only a title. A location poll opens only while the plan has no location and has at least 2 suggestions; setting the location closes it ("poll open" = opened_at set and location null, computed). "Happened / past" is computed from plan_date. A `custom` plan with no visible groups or friends is seen only by its participants. A plan created from overlapping free time is a normal plan (the overlap only pre-fills the form), so no link to FREE_SLOTS is stored.
+Rules: a plan can start with only a title. A location poll opens only while the plan has no location and has at least 2 suggestions. While it's open (opened_at set, closed_at null, location null) the place is the group's: the host can't set it. The poll ends when everyone in the plan voted or the host ends it (`end_location_poll()`): one leader → it becomes the location automatically; a tie → closed_at is set and the host may set the location only to one of the tied places. Setting the location clears both poll columns. Poll state and leaders are computed. "Happened / past" is computed from plan_date. A `custom` plan with no visible groups or friends is seen only by its participants. A plan created from overlapping free time is a normal plan (the overlap only pre-fills the form), so no link to FREE_SLOTS is stored.
 
 ### 9. PLAN_VISIBLE_GROUPS — who can see the plan and ask to join: whole Friend Groups (junction)
 | Column | Type | Keys / rules |
@@ -189,7 +190,7 @@ Status meanings and allowed moves:
 | end_time | time | NN, CHECK end_time > start_time (up to `24:00`) |
 | created_at | timestamptz | NN |
 
-Rules: only people in the plan mark, only their own time, only while the plan is active and has no date (picking a date closes marking), today or later (checked on insert, not a CHECK with the current date), no overlapping marks per person. "All day" is stored as 00:00–24:00. Changing a mark = remove it and add another. The host gets one notification per person (their first mark). The overlap, the best options and who hasn't marked are computed.
+Rules: only people in the plan mark, only their own time, only while the plan is active and has no date (picking a date closes marking), today or later (checked on insert, not a CHECK with the current date), no overlapping marks per person. "All day" is stored as 00:00–24:00. Marks are painted on the day view's timeline (or whole days from the month view) through `paint_availability()` (runs as the user, so these rules apply): painting free merges touching or overlapping marks into one row, clearing cuts or splits them. The host gets one notification per person (checked on NOTIFICATIONS, since editing rewrites rows). The overlap, the best options and who hasn't marked are computed.
 
 ### 13. PLAN_PHOTOS — photos in a plan's album
 | Column | Type | Keys / rules |
@@ -217,8 +218,8 @@ Rules for 13–14: only `confirmed` participants view and add; not on a cancelle
 |---|---|---|
 | notification_id | bigint | PK |
 | recipient_id | uuid | NN, FK → USERS |
-| actor_id | uuid | FK → USERS (who caused it) |
-| type | text | NN, CHECK in (`friend_request`, `friend_accepted`, `plan_invite`, `join_request`, `join_approved`, `join_rejected`, `plan_cancelled`, `plan_updated`, `participant_left`, `availability_marked`, `location_suggested`, `location_poll`) |
+| actor_id | uuid | FK → USERS (who caused it); null when no one did (a poll that ended by itself, a tie) |
+| type | text | NN, CHECK in (`friend_request`, `friend_accepted`, `plan_invite`, `join_request`, `join_approved`, `join_rejected`, `plan_cancelled`, `plan_updated`, `participant_left`, `availability_marked`, `location_suggested`, `location_poll`, `location_decided`, `location_tie`) |
 | friendship_id | bigint | FK → FRIENDSHIPS (for friend types) |
 | plan_id | bigint | FK → PLANS (for plan types) |
 | created_at | timestamptz | NN |
@@ -243,7 +244,7 @@ Rules: added only by the plan's host, who sent the friend request, while it's pe
 | location | text | NN, 1–120 chars; `UQ (plan_id, lower(trim(location)))` |
 | created_at | timestamptz | NN |
 
-Rules: anyone in the plan suggests, while it's active and has no location. Seen by everyone in the plan. The suggester or the host can remove one. The host is notified of each suggestion. The host picks one (copied into PLANS.location) or opens a poll.
+Rules: anyone in the plan suggests, while it's active, has no location and no poll is out (no adding or removing during a poll). Seen by everyone in the plan. The suggester or the host can remove one. The host is notified of each suggestion. The host picks one (copied into PLANS.location) or opens a poll.
 
 ### 18. PLAN_LOCATION_VOTES — votes in a plan's location poll (junction)
 | Column | Type | Keys / rules |
@@ -252,7 +253,7 @@ Rules: anyone in the plan suggests, while it's active and has no location. Seen 
 | user_id | uuid | PK, FK → USERS |
 | voted_at | timestamptz | NN |
 
-Rules: one vote per person per plan (checked by a trigger: the plan comes from the suggestion, so it isn't stored again). Only people in the plan, only while the poll is open. Changing a vote = remove it and add another. Everyone in the plan sees the votes; counts are computed.
+Rules: one vote per person per plan (checked by a trigger: the plan comes from the suggestion, so it isn't stored again). Only people in the plan, only while the poll is open (not after a tie). The host votes like everyone. After each vote the database checks whether everyone in the plan has voted, and if so ends the poll. Changing a vote = remove it and add another. Everyone in the plan sees the votes; counts are computed.
 
 ### 19. INVITATIONS — a personal join link for someone not on Squadle yet
 | Column | Type | Keys / rules |
@@ -317,8 +318,8 @@ Rule: only the plan's host, for their own invitation.
 - **"When are all invitees free" (plan creation):** the intersection of the invitees' free slots that the host is allowed to see.
 - **History / archive:** plans whose date has passed, not cancelled, where I was `confirmed`.
 - **Unread count on the bell:** NOTIFICATIONS where read_at is null.
-- **Find a time:** for each date and time, how many people in the plan are free and who (from PLAN_AVAILABILITY of current members), the best options first, and who hasn't marked yet.
-- **Poll results:** votes per suggestion. Whether a poll is open (opened_at set and no location yet).
+- **Find a time:** per day, the most people free at the same time (month view); per hour, how many people in the plan are free the whole hour and who (from PLAN_AVAILABILITY of current members), the best hours, and who hasn't marked yet.
+- **Poll results:** votes per suggestion, the leaders (`location_poll_leaders()`), who voted. Poll state: none / open (opened_at set, closed_at null) / tied (closed_at set), only while there's no location.
 - **Invitation expired:** created_at more than 30 days ago.
 
 ## Permissions (Row Level Security), in short

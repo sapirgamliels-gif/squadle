@@ -35,6 +35,11 @@ const KNOWN = [
   "A poll needs at least 2 suggestions",
   "Only people in the plan can vote",
   "The poll is closed",
+  "The poll is already out",
+  "Everyone is voting on the place",
+  "Pick one of the tied places",
+  "Only the host can end the poll",
+  "The end time should be after the start",
   "Send them a friend request first",
 ];
 const fail = (message: string | undefined, fallback = "That didn't go through. Try again"): PlanResult => ({
@@ -233,27 +238,54 @@ export async function findFreeTogether(personIds: string[]): Promise<FreeTogethe
 const TIME = /^([01]\d|2[0-4]):[0-5]\d$/;
 
 /** Mark when I'm free for this plan ("all day" = 00:00–24:00) */
-export async function addAvailability(planId: number, date: string, start: string, end: string): Promise<PlanResult> {
+/**
+ * Paint a range on a day of the grid as free (merges with my touching marks) or not free
+ * (cuts my marks there). Whole day = 00:00–24:00 (DECISIONS "All day").
+ */
+export async function paintAvailability(
+  planId: number,
+  date: string,
+  start: string,
+  end: string,
+  free: boolean,
+): Promise<PlanResult> {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return { ok: false, error: "Pick a date" };
   if (date < todayIL()) return { ok: false, error: "Pick today or a later date" };
   if (!TIME.test(start) || !TIME.test(end) || start === "24:00") return { ok: false, error: "Pick a start and end time" };
   if (end <= start) return { ok: false, error: "The end time should be after the start" };
-  const { supabase, user } = await requireUser();
-  const { error } = await supabase
-    .from("plan_availability")
-    .insert({ plan_id: planId, user_id: user.id, avail_date: date, start_time: start, end_time: end });
+  const { supabase } = await requireUser();
+  const { error } = await supabase.rpc("paint_availability", {
+    p_plan_id: planId,
+    p_date: date,
+    p_start: start,
+    p_end: end,
+    p_free: free,
+  });
   if (error) return fail(error.message);
   refresh();
   return { ok: true };
 }
 
-export async function removeAvailability(availabilityId: number): Promise<PlanResult> {
-  const { supabase } = await requireUser();
-  const { error, count } = await supabase
-    .from("plan_availability")
-    .delete({ count: "exact" })
-    .eq("availability_id", availabilityId);
-  if (error || count === 0) return fail(error?.message, "That can't be changed anymore");
+/** Mark my free time from my calendar on these days (DECISIONS: pre-filled from free slots) */
+export async function fillFromCalendar(planId: number, dates: string[]): Promise<PlanResult> {
+  const { supabase, user } = await requireUser();
+  const today = todayIL();
+  const { data: slots } = await supabase
+    .from("free_slots")
+    .select("slot_date, start_time, end_time")
+    .eq("owner_id", user.id)
+    .in("slot_date", dates.filter((d) => d >= today));
+  if (!slots?.length) return { ok: false, error: "No free time on your calendar these days" };
+  for (const s of slots) {
+    const { error } = await supabase.rpc("paint_availability", {
+      p_plan_id: planId,
+      p_date: s.slot_date,
+      p_start: s.start_time,
+      p_end: s.end_time,
+      p_free: true,
+    });
+    if (error) return fail(error.message);
+  }
   refresh();
   return { ok: true };
 }
@@ -319,7 +351,16 @@ export async function vote(suggestionId: number): Promise<PlanResult> {
   return { ok: true };
 }
 
-/** The host makes a suggestion the plan's place (closes the poll; everyone hears) */
+/** The host ends the poll early: the most votes wins; on a tie the host picks */
+export async function endPoll(planId: number): Promise<PlanResult> {
+  const { supabase } = await requireUser();
+  const { error } = await supabase.rpc("end_location_poll", { p_plan_id: planId });
+  if (error) return fail(error.message);
+  refresh();
+  return { ok: true };
+}
+
+/** The host decides: a suggestion becomes the place (no poll), or one of the tied places after a poll */
 export async function pickPlace(planId: number, suggestionId: number): Promise<PlanResult> {
   const { supabase } = await requireUser();
   const { data: s } = await supabase

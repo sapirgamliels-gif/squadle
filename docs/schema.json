@@ -438,7 +438,7 @@
             "name": "notifications",
             "checks": [
                 "CHECK ((((type = ANY (ARRAY['friend_request'::text, 'friend_accepted'::text])) AND (friendship_id IS NOT NULL) AND (plan_id IS NULL)) OR ((type <> ALL (ARRAY['friend_request'::text, 'friend_accepted'::text])) AND (plan_id IS NOT NULL) AND (friendship_id IS NULL))))",
-                "CHECK ((type = ANY (ARRAY['friend_request'::text, 'friend_accepted'::text, 'plan_invite'::text, 'join_request'::text, 'join_approved'::text, 'join_rejected'::text, 'plan_cancelled'::text, 'plan_updated'::text, 'participant_left'::text, 'availability_marked'::text, 'location_suggested'::text, 'location_poll'::text])))"
+                "CHECK ((type = ANY (ARRAY['friend_request'::text, 'friend_accepted'::text, 'plan_invite'::text, 'join_request'::text, 'join_approved'::text, 'join_rejected'::text, 'plan_cancelled'::text, 'plan_updated'::text, 'participant_left'::text, 'availability_marked'::text, 'location_suggested'::text, 'location_poll'::text, 'location_decided'::text, 'location_tie'::text])))"
             ],
             "unique": [
             ],
@@ -1025,6 +1025,7 @@
             "checks": [
                 "CHECK (((start_time IS NULL) OR (plan_date IS NOT NULL)))",
                 "CHECK ((length(location) <= 120))",
+                "CHECK (((location_poll_closed_at IS NULL) OR (location_poll_opened_at IS NOT NULL)))",
                 "CHECK ((status = ANY (ARRAY['active'::text, 'cancelled'::text])))",
                 "CHECK (((length(TRIM(BOTH FROM title)) >= 1) AND (length(TRIM(BOTH FROM title)) <= 80)))",
                 "CHECK ((visibility = ANY (ARRAY['all_friends'::text, 'custom'::text])))"
@@ -1109,6 +1110,14 @@
                 },
                 {
                     "name": "location_poll_opened_at",
+                    "type": "timestamp with time zone",
+                    "default": null,
+                    "nullable": true,
+                    "references": null,
+                    "primary_key": false
+                },
+                {
+                    "name": "location_poll_closed_at",
                     "type": "timestamp with time zone",
                     "default": null,
                     "nullable": true,

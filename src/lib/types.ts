@@ -30,4 +30,6 @@ export type NotificationType =
   | "participant_left"
   | "availability_marked"
   | "location_suggested"
-  | "location_poll";
+  | "location_poll"
+  | "location_decided"
+  | "location_tie";

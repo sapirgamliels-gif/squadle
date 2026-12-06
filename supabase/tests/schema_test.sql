@@ -429,17 +429,90 @@ select vote_location((select suggestion_id from plan_location_suggestions where 
 \echo 'EXPECT ERR one vote per person'
 insert into plan_location_votes values ((select suggestion_id from plan_location_suggestions where location = 'The park'), :f);
 set request.jwt.claim.sub = :e;
+\echo '--- once the poll is out the group decides'
+\echo 'EXPECT ERR the host can''t set the place while everyone votes'
+update plans set location = 'The park' where plan_id = :picnic;
+\echo 'EXPECT ERR no new suggestions during the poll'
+insert into plan_location_suggestions (plan_id, suggested_by, location) values (:picnic, :e, 'The roof');
+\echo 'EXPECT ERR no removed suggestions during the poll'
+delete from plan_location_suggestions where location = 'The park';
+\echo 'EXPECT ERR the poll ends only through the database'
+update plans set location_poll_closed_at = now() where plan_id = :picnic;
+set request.jwt.claim.sub = :f;
+\echo 'EXPECT ERR only the host ends the poll'
+select end_location_poll(:picnic);
+\echo '--- the host votes like everyone; now everyone in the plan voted: the most votes wins by itself'
+set request.jwt.claim.sub = :e;
 select vote_location((select suggestion_id from plan_location_suggestions where location = 'The beach'));
-select s.location, count(v.user_id) as votes from plan_location_suggestions s
-  left join plan_location_votes v using (suggestion_id) group by 1 order by 2 desc, 1;
-\echo '--- the host picks the place: the poll closes'
-update plans set location = 'The beach' where plan_id = :picnic;
 select location, location_poll_opened_at is null as poll_closed from plans where plan_id = :picnic;
+reset role;
+\echo '--- everyone in the plan hears, the host too, from no one; no extra "plan updated"'
+select u.first_name, n.actor_id is null as by_no_one from notifications n join users u on u.user_id = n.recipient_id
+ where n.type = 'location_decided' and n.plan_id = :picnic order by 1;
+select count(*) as fay_plan_updated from notifications where type = 'plan_updated' and plan_id = :picnic and recipient_id = :f;
+set role authenticated;
 set request.jwt.claim.sub = :f;
 \echo 'EXPECT ERR the poll is closed'
 select vote_location((select suggestion_id from plan_location_suggestions where location = 'The park'));
 \echo 'EXPECT ERR no suggestions once there''s a place'
 insert into plan_location_suggestions (plan_id, suggested_by, location) values (:picnic, :f, 'Somewhere');
+
+\echo '--- a tie: the host picks between the tied places'
+set request.jwt.claim.sub = :e;
+select create_plan('Dinner', p_invite_friend_ids => array[:f]::uuid[]) as dinner \gset
+insert into plan_location_suggestions (plan_id, suggested_by, location) values (:dinner, :e, 'Sushi'), (:dinner, :e, 'Tacos'), (:dinner, :e, 'Pasta');
+update plans set location_poll_opened_at = now() where plan_id = :dinner;
+select vote_location((select suggestion_id from plan_location_suggestions where plan_id = :dinner and location = 'Sushi'));
+set request.jwt.claim.sub = :f;
+select vote_location((select suggestion_id from plan_location_suggestions where plan_id = :dinner and location = 'Tacos'));
+select location is null as no_place, location_poll_closed_at is not null as tied from plans where plan_id = :dinner;
+\echo 'EXPECT ERR no votes after a tie'
+select vote_location((select suggestion_id from plan_location_suggestions where plan_id = :dinner and location = 'Sushi'));
+set request.jwt.claim.sub = :e;
+select count(*) as eli_heard_tie from notifications where type = 'location_tie' and plan_id = :dinner;
+\echo 'EXPECT ERR not a tied place'
+update plans set location = 'Pasta' where plan_id = :dinner;
+update plans set location = 'Tacos' where plan_id = :dinner;
+select location, location_poll_opened_at is null and location_poll_closed_at is null as poll_gone from plans where plan_id = :dinner;
+set request.jwt.claim.sub = :f;
+select count(*) as fay_heard_decided from notifications where type = 'location_decided' and plan_id = :dinner;
+
+\echo '--- the host ends the poll early'
+set request.jwt.claim.sub = :e;
+select create_plan('Lunch', p_invite_friend_ids => array[:f]::uuid[]) as lunch \gset
+insert into plan_location_suggestions (plan_id, suggested_by, location) values (:lunch, :e, 'Falafel'), (:lunch, :e, 'Hummus');
+update plans set location_poll_opened_at = now() where plan_id = :lunch;
+select vote_location((select suggestion_id from plan_location_suggestions where plan_id = :lunch and location = 'Hummus'));
+select end_location_poll(:lunch);
+select location from plans where plan_id = :lunch;
+\echo 'EXPECT ERR the poll already ended'
+select end_location_poll(:lunch);
+reset role;
+
+\echo '=== PAINTING FREE TIME ON THE GRID'
+set role authenticated;
+set request.jwt.claim.sub = :e;
+select create_plan('Brunch', p_invite_friend_ids => array[:f]::uuid[]) as brunch \gset
+set request.jwt.claim.sub = :f;
+select paint_availability(:brunch, current_date + 2, '10:00', '12:00', true);
+select paint_availability(:brunch, current_date + 2, '12:00', '13:00', true);
+select paint_availability(:brunch, current_date + 2, '15:30', '17:00', true);
+\echo '--- touching ranges merge'
+select start_time, end_time from plan_availability where plan_id = :brunch order by 1;
+\echo '--- clearing the middle splits a mark'
+select paint_availability(:brunch, current_date + 2, '11:00', '12:00', false);
+select start_time, end_time from plan_availability where plan_id = :brunch order by 1;
+\echo '--- all day covers the rest'
+select paint_availability(:brunch, current_date + 2, '00:00', '24:00', true);
+select start_time, end_time from plan_availability where plan_id = :brunch order by 1;
+select paint_availability(:brunch, current_date + 2, '00:00', '24:00', false);
+select count(*) as cleared from plan_availability where plan_id = :brunch;
+\echo 'EXPECT ERR not in the past'
+select paint_availability(:brunch, current_date - 1, '10:00', '12:00', true);
+\echo 'EXPECT ERR end after start'
+select paint_availability(:brunch, current_date + 2, '12:00', '10:00', true);
+set request.jwt.claim.sub = :e;
+select count(*) as eli_heard_once from notifications where type = 'availability_marked' and plan_id = :brunch;
 reset role;
 
 \echo '=== INVITATIONS TO SQUADLE'

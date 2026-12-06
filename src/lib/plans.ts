@@ -34,8 +34,8 @@ export type PlanDetail = {
   invited: Person[];
   /** I'm in the plan: the host, invited or confirmed (can mark times, suggest places, vote) */
   isMember: boolean;
-  /** When the host opened a location poll (open while the plan has no location) */
-  pollOpen: boolean;
+  /** The place poll: none, open (everyone votes), or tied (the host picks between the leaders) */
+  poll: "none" | "open" | "tied";
   /** "Find a time" marks of everyone in the plan (only while it has no date) */
   availability: Availability[];
   /** Places suggested for the plan, with who voted for each (only while it has no location) */
@@ -77,7 +77,7 @@ export async function getPlanDetail(supabase: SupabaseClient, planId: number, me
   const { data: found } = await supabase
     .from("plans")
     .select(
-      `plan_id, title, plan_date, start_time, location, visibility, status, location_poll_opened_at,
+      `plan_id, title, plan_date, start_time, location, visibility, status, location_poll_opened_at, location_poll_closed_at,
        host:users!plans_host_id_fkey(${PERSON})`,
     )
     .eq("plan_id", planId)
@@ -90,10 +90,11 @@ export async function getPlanDetail(supabase: SupabaseClient, planId: number, me
       visibility: Visibility;
       status: PlanStatus;
       location_poll_opened_at: string | null;
+      location_poll_closed_at: string | null;
       host: Person;
     }>();
   if (!found) return null;
-  const { location_poll_opened_at: pollOpenedAt, ...plan } = found;
+  const { location_poll_opened_at: pollOpenedAt, location_poll_closed_at: pollClosedAt, ...plan } = found;
   const isHost = plan.host.user_id === me;
   const active = plan.status === "active";
 
@@ -159,7 +160,8 @@ export async function getPlanDetail(supabase: SupabaseClient, planId: number, me
     me,
     invited,
     isMember: isHost || mine?.status === "invited" || mine?.status === "confirmed",
-    pollOpen: active && !plan.location && pollOpenedAt !== null,
+    poll:
+      !active || plan.location || pollOpenedAt === null ? "none" : pollClosedAt === null ? "open" : "tied",
     availability: availRes?.data ?? [],
     suggestions: (suggestRes?.data ?? []).map((s) => ({
       suggestion_id: s.suggestion_id,
