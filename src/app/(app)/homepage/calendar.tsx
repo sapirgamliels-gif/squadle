@@ -14,6 +14,8 @@ import { planLine } from "./plan-line";
 import { PlanForm, type PlanFormStart } from "./plan-form";
 import { PlanPanel } from "./plan-panel";
 import type { CalendarPlan, CalendarSlot } from "./types";
+import { saveOverlapFilter, validOverlapFilter, type OverlapFilter } from "./overlap-filter";
+import { shortName } from "@/lib/format";
 
 export type CalendarProps = {
   year: number;
@@ -31,6 +33,8 @@ export type CalendarProps = {
   monthParam: string | null;
   openPlan: PlanDetail | null;
   planNotFound: boolean;
+  /** The heatmap filter saved from last time */
+  overlapFilter: OverlapFilter;
 };
 
 /** Plans I'm part of (hosting, going, invited, asked to join) vs. ones I can only see */
@@ -40,13 +44,26 @@ const isMine = (p: CalendarPlan) => p.is_host || ["confirmed", "invited", "reque
 const HEAT = ["", "", "bg-[#D7F5EA]", "bg-[#A6E9CF]", "bg-[#6FD8B0]"];
 const heatClass = (n: number) => HEAT[Math.min(n, 4)];
 
-type Filter = { kind: "all" } | { kind: "group"; id: number } | { kind: "friends"; ids: string[] };
+type Filter = OverlapFilter;
 
 export function Calendar(props: CalendarProps) {
   const { year, month, weeks, today, prevMonth, nextMonth, me, friends, groups, slots, plans, undated } = props;
   const { monthParam, openPlan, planNotFound } = props;
   const router = useRouter();
-  const [filter, setFilter] = useState<Filter>({ kind: "all" });
+  const [picked, pickFilter] = useState<Filter>(props.overlapFilter);
+  const filter = useMemo(
+    () =>
+      validOverlapFilter(
+        picked,
+        groups.map((g) => g.group_id),
+        friends.map((f) => f.user_id),
+      ),
+    [picked, groups, friends],
+  );
+  const setFilter = (f: Filter) => {
+    pickFilter(f);
+    saveOverlapFilter(f, me.user_id);
+  };
   const [openDay, setOpenDay] = useState<Ymd | null>(null);
   const [planForm, setPlanForm] = useState<PlanFormStart | null>(null);
   const closeDay = useCallback(() => setOpenDay(null), []);
@@ -150,7 +167,7 @@ export function Calendar(props: CalendarProps) {
                   }
                   className={`rounded-full px-3.5 py-1.5 text-[15px] font-semibold ${on ? "bg-blue text-white" : "bg-white"}`}
                 >
-                  {f.first_name}
+                  {shortName(f)}
                 </button>
               );
             })}

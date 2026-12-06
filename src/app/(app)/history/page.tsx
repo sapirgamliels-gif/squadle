@@ -2,14 +2,14 @@ import Link from "next/link";
 import { PageHeader } from "@/components/page-header";
 import { requireUser } from "@/lib/auth";
 import { signPaths } from "@/lib/album";
-import { dayLabel, hhmm, todayIL } from "@/lib/calendar";
+import { dayLabel, hasStarted, hhmm, nowIL, todayIL } from "@/lib/calendar";
 
 type Row = {
   plan: { plan_id: number; title: string; plan_date: string; start_time: string | null; location: string | null };
 };
 
 /**
- * SPEC 3.4 / DSD: history: plans I went to (confirmed), whose date has come, not cancelled.
+ * SPEC 3.4 / DSD: history: plans I went to (confirmed) that have started, not cancelled.
  * Newest first, each with its album's cover and size.
  */
 export default async function HistoryPage() {
@@ -26,8 +26,11 @@ export default async function HistoryPage() {
     .lte("plan.plan_date", today)
     .returns<Row[]>();
 
+  // DECISIONS: a plan joins Memories when it starts (its album opens then)
+  const now = nowIL();
   const plans = (data ?? [])
     .map((r) => r.plan)
+    .filter((p) => hasStarted(p.plan_date, p.start_time, now))
     .sort((a, b) => b.plan_date.localeCompare(a.plan_date) || (b.start_time ?? "").localeCompare(a.start_time ?? ""));
 
   // Photo counts and the newest photo of each album, as its cover

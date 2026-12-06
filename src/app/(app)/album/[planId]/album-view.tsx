@@ -1,10 +1,11 @@
 "use client";
 
+import { useBusy } from "@/lib/use-busy";
 import { useRef, useState, useTransition } from "react";
 import { Avatar } from "@/components/avatar";
 import { Overlay } from "@/components/overlay";
 import type { AlbumNote, AlbumPhoto } from "@/lib/album";
-import { formatDate, fullName } from "@/lib/format";
+import { formatDate, fullName, shortName } from "@/lib/format";
 import { createClient } from "@/lib/supabase/client";
 import { addNote, addPhotos, deleteNote, deletePhoto, setCaption, type AlbumResult } from "./actions";
 
@@ -29,13 +30,20 @@ export function AlbumView({
   const fileInput = useRef<HTMLInputElement>(null);
   const open = photos.find((p) => p.photo_id === openId) ?? null;
 
-  const run = (action: () => Promise<AlbumResult>, after?: () => void) =>
+  const busy = useBusy();
+  const run = (action: () => Promise<AlbumResult>, after?: () => void) => {
+    const done = busy.begin();
     start(async () => {
       setError(null);
-      const res = await action();
-      if (!res.ok) return setError(res.error);
-      after?.();
+      try {
+        const res = await action();
+        if (!res.ok) return setError(res.error);
+        after?.();
+      } finally {
+        done();
+      }
     });
+  };
 
   async function upload(files: File[]) {
     setError(null);
@@ -63,7 +71,7 @@ export function AlbumView({
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6" onClickCapture={busy.capture} onSubmitCapture={busy.capture}>
       {error && (
         <p role="alert" className="rounded-2xl bg-[#FFE4EC] px-4 py-3 text-[15px] font-semibold">
           {error}
@@ -78,6 +86,7 @@ export function AlbumView({
             type="button"
             className="sq-btn sq-btn--primary !w-auto !px-5 !py-2.5 !text-[15px]"
             disabled={uploading !== null}
+            aria-busy={uploading !== null}
             onClick={() => fileInput.current?.click()}
           >
             {uploading !== null ? `Uploading ${uploading}…` : "Add photos"}
@@ -106,7 +115,7 @@ export function AlbumView({
                   type="button"
                   onClick={() => setOpenId(p.photo_id)}
                   className="block aspect-square w-full overflow-hidden rounded-xl bg-lavender"
-                  aria-label={p.caption ? `Photo: ${p.caption}` : `Photo by ${p.uploader.first_name}`}
+                  aria-label={p.caption ? `Photo: ${p.caption}` : `Photo by ${shortName(p.uploader)}`}
                 >
                   {p.url && (
                     // eslint-disable-next-line @next/next/no-img-element

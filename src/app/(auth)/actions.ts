@@ -115,11 +115,16 @@ export async function requestPasswordReset(_prev: AuthState, formData: FormData)
   if (!email) return { error: "Add your email", values: { email } };
 
   const supabase = await createClient();
+  // The email template (supabase/email/reset-password.html) links to {{ .RedirectTo }} plus the
+  // token's hash, so the link works on any device: /auth/confirm verifies it, then /reset-password.
   const { error } = await supabase.auth.resetPasswordForEmail(email, {
-    redirectTo: `${await siteUrl()}/auth/callback?next=/reset-password`,
+    redirectTo: `${await siteUrl()}/auth/confirm?next=/reset-password`,
   });
   if (error && error.message.toLowerCase().includes("rate limit"))
     return { error: "Too many tries. Give it a few minutes", values: { email } };
+  // Not shown to the person (the answer is the same either way), but logged for us:
+  // e.g. the email provider refused to send, or SMTP isn't set up
+  if (error) console.error("Password reset email failed:", error.status, error.code, error.message);
 
   // Same answer whether or not the email has an account, so the form can't be used to check who's signed up
   return { notice: `If ${email} has a Squadle account, a link to reset your password is on its way.` };

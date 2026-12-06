@@ -6,7 +6,7 @@ import { Overlay } from "@/components/overlay";
 import { Avatar } from "@/components/avatar";
 import type { GroupOption } from "@/components/audience-picker";
 import { dayLabel, hhmm, minutes, type Ymd } from "@/lib/calendar";
-import { fullName } from "@/lib/format";
+import { fullName, shortName } from "@/lib/format";
 import type { OverlapWindow } from "@/lib/overlap";
 import type { Person } from "@/lib/types";
 import { deleteFreeSlot } from "./actions";
@@ -105,7 +105,7 @@ export function DayPanel({
                         const p = person.get(id);
                         return p ? (
                           <span key={id} className="flex items-center gap-1.5 rounded-full bg-white py-0.5 pl-0.5 pr-2.5 text-[14px] font-semibold">
-                            <Avatar user={p} size={22} /> {p.first_name}
+                            <Avatar user={p} size={22} /> {shortName(p)}
                           </span>
                         ) : null;
                       })}
@@ -176,7 +176,7 @@ function audienceLine(slot: CalendarSlot, groups: GroupOption[], friends: Person
   if (slot.visibility === "all_friends") return "All friends";
   const names = [
     ...groups.filter((g) => slot.group_ids.includes(g.group_id)).map((g) => g.name),
-    ...friends.filter((f) => slot.friend_ids.includes(f.user_id)).map((f) => f.first_name),
+    ...friends.filter((f) => slot.friend_ids.includes(f.user_id)).map((f) => shortName(f)),
   ];
   return names.join(", ") || "No one";
 }
@@ -223,9 +223,10 @@ function MySlot({
             type="button"
             className="sq-btn sq-btn--sm sq-btn--ghost"
             disabled={pending}
+            aria-busy={pending}
             onClick={() => start(async () => void (await deleteFreeSlot(slot.slot_id)))}
           >
-            {pending ? "…" : "Yes, delete"}
+            Yes, delete
           </button>
           <button type="button" className="sq-muted hover:underline" onClick={() => setAsking(false)}>
             Keep

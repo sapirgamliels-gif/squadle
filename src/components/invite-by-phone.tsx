@@ -65,6 +65,7 @@ export function InviteByPhone({
           type="button"
           className="sq-btn sq-btn--secondary !w-auto px-5"
           disabled={searching || !phone.trim()}
+          aria-busy={searching}
           onClick={search}
         >
           {searching ? "…" : "Find"}

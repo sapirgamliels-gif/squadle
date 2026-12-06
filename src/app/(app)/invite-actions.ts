@@ -1,5 +1,6 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
 import { normalizePhone } from "@/lib/phone";
 
@@ -23,5 +24,7 @@ export async function createInvite(phone: string, planId?: number | null): Promi
   const { data, error } = await supabase.rpc("create_invitation", { p_phone: normalized, p_plan_id: planId ?? null });
   if (error || typeof data !== "string")
     return { ok: false, error: KNOWN.find((k) => error?.message.includes(k)) ?? "That didn't go through. Try again" };
+  // From an open plan: it now lists them under "Invited via link"
+  if (planId) revalidatePath("/", "layout");
   return { ok: true, token: data };
 }

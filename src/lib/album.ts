@@ -1,6 +1,6 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { todayIL } from "@/lib/calendar";
+import { hasStarted, nowIL } from "@/lib/calendar";
 import type { Person } from "@/lib/types";
 
 const PERSON = "user_id, first_name, last_name, avatar_url";
@@ -8,13 +8,20 @@ export const PHOTO_BUCKET = "plan-photos";
 /** Signed links to private photos last an hour; the page is rendered fresh on each visit */
 const SIGNED_FOR = 60 * 60;
 
-/** Why the album can't be used yet, or "open" (DECISIONS: opens on the plan's date; none for cancelled or undated plans) */
+/**
+ * Why the album can't be used yet, or "open" (DECISIONS: opens when the plan starts, its date
+ * and time, or the start of its day without a time; none for cancelled or undated plans).
+ * The database checks the same rule (private.album_is_open).
+ */
 export type AlbumState = "open" | "no-date" | "not-yet" | "cancelled";
 
-export function albumState(plan: { status: string; plan_date: string | null }, today = todayIL()): AlbumState {
+export function albumState(
+  plan: { status: string; plan_date: string | null; start_time: string | null },
+  now = nowIL(),
+): AlbumState {
   if (plan.status === "cancelled") return "cancelled";
   if (!plan.plan_date) return "no-date";
-  return plan.plan_date <= today ? "open" : "not-yet";
+  return hasStarted(plan.plan_date, plan.start_time, now) ? "open" : "not-yet";
 }
 
 export type AlbumPhoto = {

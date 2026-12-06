@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { Avatar } from "@/components/avatar";
 import { requireUser } from "@/lib/auth";
 import { albumState, getAlbum } from "@/lib/album";
-import { dayLabel, hhmm } from "@/lib/calendar";
+import { albumOpensLabel, dayLabel, hhmm } from "@/lib/calendar";
 import { getPlanDetail } from "@/lib/plans";
 import { AlbumView } from "./album-view";
 
@@ -49,7 +49,10 @@ export default async function AlbumPage({ params }: PageProps<"/album/[planId]">
       ) : state === "no-date" ? (
         <Notice>The album opens once the plan has a date.</Notice>
       ) : state === "not-yet" ? (
-        <Notice>The album opens on {dayLabel(plan.plan_date!)}. Come back on the day to add photos and notes.</Notice>
+        <Notice>
+          The album opens when the plan starts: {albumOpensLabel(plan.plan_date!, plan.start_time)}. Come back then to add
+          photos and notes.
+        </Notice>
       ) : (
         <AlbumView planId={planId} me={user.id} photos={album!.photos} notes={album!.notes} />
       )}

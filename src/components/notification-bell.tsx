@@ -1,5 +1,6 @@
 "use client";
 
+import { useBusy } from "@/lib/use-busy";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState, useTransition } from "react";
@@ -199,12 +200,19 @@ function NotificationRow({ n, isNew, onNavigate }: { n: NotificationItem; isNew:
   const [error, setError] = useState<string | null>(null);
   const href = hrefOf(n);
 
-  const act = (fn: () => Promise<{ ok: boolean; error?: string }>) =>
+  const busy = useBusy();
+  const act = (fn: () => Promise<{ ok: boolean; error?: string }>) => {
+    const done = busy.begin();
     start(async () => {
-      const res = await fn();
-      if (!res.ok) setError(res.error ?? "That didn't go through");
-      router.refresh();
+      try {
+        const res = await fn();
+        if (!res.ok) setError(res.error ?? "That didn't go through");
+        router.refresh();
+      } finally {
+        done();
+      }
     });
+  };
 
   // Answer right here: a friend request that's still waiting, or an invite to an active plan
   const canAnswerFriend = n.type === "friend_request" && n.friendship?.status === "pending";
@@ -237,7 +245,7 @@ function NotificationRow({ n, isNew, onNavigate }: { n: NotificationItem; isNew:
         body
       )}
       {(canAnswerFriend || canAnswerInvite) && (
-        <div className="mt-2 flex gap-2 pl-[52px]">
+        <div className="mt-2 flex gap-2 pl-[52px]" onClickCapture={busy.capture}>
           <button
             type="button"
             className="sq-btn sq-btn--sm sq-btn--confirm"

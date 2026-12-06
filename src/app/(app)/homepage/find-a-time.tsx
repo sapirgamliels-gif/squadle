@@ -8,9 +8,10 @@ import { addMonths, fromMinutes, minutes, monthGrid, monthLabel, todayIL, WEEKDA
 import { heat, overlapWindows } from "@/lib/overlap";
 import type { Availability, PlanDetail } from "@/lib/plans";
 import type { Person } from "@/lib/types";
-import { fillFromCalendar, paintAvailability, pickTime, type PlanResult } from "./plan-actions";
+import { fillFromCalendar, paintAvailability, pickTime } from "./plan-actions";
+import type { Run } from "./plan-run";
+import { shortName } from "@/lib/format";
 
-type Run = (a: () => Promise<PlanResult>, after?: () => void) => void;
 /** Whole hours on one day: from–to (to is exclusive, 24 = midnight) */
 type Range = { date: Ymd; from: number; to: number };
 type Paint = Range & { free: boolean };
@@ -86,7 +87,7 @@ export function FindATime({
   }, [plan.confirmed, plan.invited]);
   const total = members.size;
   const others = useMemo(
-    () => [...members.values()].filter((p) => p.user_id !== me).sort((a, b) => a.first_name.localeCompare(b.first_name)),
+    () => [...members.values()].filter((p) => p.user_id !== me).sort((a, b) => shortName(a).localeCompare(shortName(b))),
     [members, me],
   );
 
@@ -176,7 +177,7 @@ export function FindATime({
               : "Drag on your column to mark when you're free."
             : plan.isHost
               ? `Everyone marks when they're free. Tap a day to see it and pick the time. ${marked.size} of ${total} marked.`
-              : `Tap a day to mark when you're free. ${plan.host.first_name} picks the time. ${marked.size} of ${total} marked.`}
+              : `Tap a day to mark when you're free. ${shortName(plan.host)} picks the time. ${marked.size} of ${total} marked.`}
         </p>
       </div>
 
@@ -223,7 +224,7 @@ export function FindATime({
           {notYet.map((p) => (
             <span key={p.user_id} className="flex items-center gap-1 rounded-full bg-white py-0.5 pr-2.5 pl-0.5 text-[14px] font-semibold">
               <Avatar user={p} size={22} />
-              {p.user_id === me ? "You" : p.first_name}
+              {p.user_id === me ? "You" : shortName(p)}
             </span>
           ))}
         </div>
@@ -590,7 +591,7 @@ function DayView({
       head: (
         <span className="flex min-w-0 flex-col items-center gap-0.5 text-[11px] font-semibold">
           <Avatar user={p} size={22} />
-          <span className="max-w-full truncate">{p.first_name}</span>
+          <span className="max-w-full truncate">{shortName(p)}</span>
         </span>
       ),
       body: bars(p.user_id, colorForId(p.user_id).bg),
@@ -733,7 +734,7 @@ function TimeSheet({
   const latest = Math.min(range.to * 60 - 15, 23 * 60 + 45);
   const [time, setTime] = useState(fromMinutes(start));
   const inside = minutes(time) >= start && minutes(time) <= latest;
-  const name = (p: Person) => (p.user_id === me ? "You" : p.first_name);
+  const name = (p: Person) => (p.user_id === me ? "You" : shortName(p));
   const busy = total - who.free.length - who.partly.length;
 
   return (

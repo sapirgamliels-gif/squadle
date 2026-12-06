@@ -236,3 +236,30 @@ body {
     animation: none;
   }
 }
+
+/* Busy: the button that started an action shows a spinner until the server answers
+   (set by useBusy() in src/lib/use-busy.ts, or aria-busy on SubmitButton) */
+@keyframes sq-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+button[aria-busy="true"]::before {
+  content: "";
+  display: inline-block;
+  flex: none;
+  width: 1em;
+  height: 1em;
+  margin-right: 0.4em;
+  vertical-align: -0.15em;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 9999px;
+  animation: sq-spin 0.7s linear infinite;
+}
+.sq-btn[aria-busy="true"]::before {
+  margin-right: 0;
+}
+button[aria-busy="true"] {
+  cursor: progress;
+}

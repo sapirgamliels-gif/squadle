@@ -5,9 +5,10 @@ import { Avatar } from "@/components/avatar";
 import { BottomSheet } from "@/components/bottom-sheet";
 import type { PlanDetail, PlaceSuggestion } from "@/lib/plans";
 import type { Person } from "@/lib/types";
-import { endPoll, openPoll, pickPlace, removeSuggestion, suggestPlace, vote, type PlanResult } from "./plan-actions";
+import { endPoll, openPoll, pickPlace, removeSuggestion, suggestPlace, vote } from "./plan-actions";
+import { meIn, type Run } from "./plan-run";
+import { shortName } from "@/lib/format";
 
-type Run = (a: () => Promise<PlanResult>, after?: () => void) => void;
 
 /**
  * DECISIONS "Location": the places are game cards for everyone, the host included.
@@ -63,7 +64,7 @@ function CardFace({
         <span className="block pr-6 text-[19px] leading-tight font-extrabold break-words">{o.location}</span>
         <span className={`flex items-center gap-1.5 text-[13px] font-semibold ${mine ? "text-white/80" : "text-muted"}`}>
           <Avatar user={o.by} size={18} />
-          {o.by.user_id === me ? "Your idea" : `${o.by.first_name}'s idea`}
+          {o.by.user_id === me ? "Your idea" : `${shortName(o.by)}'s idea`}
         </span>
       </span>
       {votes && (
@@ -346,7 +347,7 @@ function BeforePoll({
             ? list.length > 0
               ? "Tap a place to go with it, or send a poll and let the group decide."
               : "Suggest places, or set the place yourself."
-            : `Suggest a place. ${plan.host.first_name} decides or sends a poll.`}
+            : `Suggest a place. ${shortName(plan.host)} decides or sends a poll.`}
         </p>
       </div>
 
@@ -358,7 +359,12 @@ function BeforePoll({
           people={peopleOf(plan)}
           onTap={plan.isHost ? (o) => setConfirm(o) : undefined}
           canRemove={(o) => o.by.user_id === me || plan.isHost}
-          onRemove={(o) => run(() => removeSuggestion(o.suggestion_id))}
+          onRemove={(o) =>
+            run(() => removeSuggestion(o.suggestion_id), undefined, (p) => ({
+              ...p,
+              suggestions: p.suggestions.filter((x) => x.suggestion_id !== o.suggestion_id),
+            }))
+          }
         />
       )}
 
@@ -372,7 +378,15 @@ function BeforePoll({
         className="flex gap-2"
         onSubmit={(e) => {
           e.preventDefault();
-          run(() => suggestPlace(plan.plan_id, place), () => setPlace(""));
+          const text = place.trim();
+          const by = meIn(plan);
+          setPlace("");
+          // The card shows at once; the server's version replaces it
+          run(
+            () => suggestPlace(plan.plan_id, text),
+            undefined,
+            by ? (p) => ({ ...p, suggestions: [...p.suggestions, { suggestion_id: -Date.now(), location: text, by, voters: [] }] }) : undefined,
+          );
         }}
       >
         <label className="min-w-0 flex-1">
@@ -501,7 +515,7 @@ function Tie({ plan, pending, run }: { plan: PlanDetail; pending: boolean; run: 
         <p className="sq-muted">
           {plan.isHost
             ? "The poll is over. You pick between the tied places."
-            : `The poll is over. ${plan.host.first_name} picks between the tied places.`}
+            : `The poll is over. ${shortName(plan.host)} picks between the tied places.`}
         </p>
       </div>
       <ul className="space-y-2">

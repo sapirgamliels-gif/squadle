@@ -72,6 +72,7 @@ export function InviteToSquadle({
           type="button"
           className="sq-btn sq-btn--sm sq-btn--primary"
           disabled={pending}
+          aria-busy={pending}
           onClick={() => {
             setError(null);
             // Already made: share straight from the tap (some phones only allow sharing right after a tap)

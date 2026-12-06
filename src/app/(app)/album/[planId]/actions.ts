@@ -10,7 +10,7 @@ const fail = (error: string): AlbumResult => ({ ok: false, error });
 const refresh = (planId: number) => revalidatePath(`/album/${planId}`);
 
 /** Database guard messages are written for people; anything else gets a generic line */
-const KNOWN = ["The album opens on the day of the plan", "Only people in the plan can add to its album"];
+const KNOWN = ["The album opens when the plan starts", "Only people in the plan can add to its album"];
 const friendly = (message: string | undefined, fallback: string) =>
   KNOWN.find((k) => message?.includes(k)) ?? fallback;
 

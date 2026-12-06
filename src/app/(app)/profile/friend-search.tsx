@@ -35,7 +35,7 @@ export function FriendSearch() {
             className="sq-field"
           />
         </label>
-        <button type="submit" className="sq-btn sq-btn--primary !w-auto px-5" disabled={searching || !phone.trim()}>
+        <button type="submit" className="sq-btn sq-btn--primary !w-auto px-5" disabled={searching || !phone.trim()} aria-busy={searching}>
           {searching ? "…" : "Find"}
         </button>
       </form>
@@ -74,6 +74,7 @@ function ResultAction({ result, onChange }: { result: Found; onChange: (r: Found
       <button
         type="button"
         disabled={pending}
+        aria-busy={pending}
         className={`sq-btn sq-btn--sm ${accepting ? "sq-btn--confirm" : "sq-btn--primary"}`}
         onClick={() =>
           start(async () => {

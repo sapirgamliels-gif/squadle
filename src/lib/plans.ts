@@ -46,6 +46,8 @@ export type PlanDetail = {
   pending: PendingPerson[];
   /** Host only: people who get the invite once they accept my friend request */
   awaitingFriends: Person[];
+  /** Host only: people invited with a Squadle link who haven't joined yet (DECISIONS) */
+  linkInvites: { phone: string; invitedAt: string }[];
   /** Who can see the plan: host only */
   audience: { groupIds: number[]; friendIds: string[] } | null;
 };
@@ -99,7 +101,7 @@ export async function getPlanDetail(supabase: SupabaseClient, planId: number, me
   const active = plan.status === "active";
 
   // Marks and suggestions are readable only by people in the plan (RLS); asked for while still open
-  const [{ data: rows }, groupsRes, friendsRes, waitingRes, availRes, suggestRes, slotsRes] = await Promise.all([
+  const [{ data: rows }, groupsRes, friendsRes, waitingRes, availRes, suggestRes, slotsRes, linksRes] = await Promise.all([
     supabase
       .from("plan_participants")
       .select(
@@ -144,6 +146,16 @@ export async function getPlanDetail(supabase: SupabaseClient, planId: number, me
           .order("start_time")
           .limit(30)
       : null,
+    // RLS: an inviter reads only their own invitations; links that are used or expired drop out
+    isHost && active
+      ? supabase
+          .from("invitation_plans")
+          .select("invitation:invitations!inner(phone, created_at, used_by)")
+          .eq("plan_id", planId)
+          .is("invitation.used_by", null)
+          .gte("invitation.created_at", new Date(Date.now() - 30 * 24 * 3600 * 1000).toISOString())
+          .returns<{ invitation: { phone: string; created_at: string } }[]>()
+      : null,
   ]);
 
   const all = rows ?? [];
@@ -184,6 +196,7 @@ export async function getPlanDetail(supabase: SupabaseClient, planId: number, me
           }))
       : [],
     awaitingFriends: (waitingRes?.data ?? []).map((w) => w.friendship.person),
+    linkInvites: (linksRes?.data ?? []).map((l) => ({ phone: l.invitation.phone, invitedAt: l.invitation.created_at })),
     audience: isHost
       ? {
           groupIds: (groupsRes?.data ?? []).map((g: { group_id: number }) => g.group_id),
