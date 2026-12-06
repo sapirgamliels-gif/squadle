@@ -190,7 +190,7 @@ Status meanings and allowed moves:
 | end_time | time | NN, CHECK end_time > start_time (up to `24:00`) |
 | created_at | timestamptz | NN |
 
-Rules: only people in the plan mark, only their own time, only while the plan is active and has no date (picking a date closes marking), today or later (checked on insert, not a CHECK with the current date), no overlapping marks per person. "All day" is stored as 00:00–24:00. Marks are painted on a week grid through `paint_availability()` (runs as the user, so these rules apply): painting free merges touching or overlapping marks into one row, clearing cuts or splits them. The host gets one notification per person (checked on NOTIFICATIONS, since editing rewrites rows). The overlap, the best options and who hasn't marked are computed.
+Rules: only people in the plan mark, only their own time, only while the plan is active and has no date (picking a date closes marking), today or later (checked on insert, not a CHECK with the current date), no overlapping marks per person. "All day" is stored as 00:00–24:00. Marks are painted on the day view's timeline (or whole days from the month view) through `paint_availability()` (runs as the user, so these rules apply): painting free merges touching or overlapping marks into one row, clearing cuts or splits them. The host gets one notification per person (checked on NOTIFICATIONS, since editing rewrites rows). The overlap, the best options and who hasn't marked are computed.
 
 ### 13. PLAN_PHOTOS — photos in a plan's album
 | Column | Type | Keys / rules |
@@ -318,7 +318,7 @@ Rule: only the plan's host, for their own invitation.
 - **"When are all invitees free" (plan creation):** the intersection of the invitees' free slots that the host is allowed to see.
 - **History / archive:** plans whose date has passed, not cancelled, where I was `confirmed`.
 - **Unread count on the bell:** NOTIFICATIONS where read_at is null.
-- **Find a time:** for each hour of the week grid, how many people in the plan are free the whole hour and who (from PLAN_AVAILABILITY of current members), the best hours, and who hasn't marked yet.
+- **Find a time:** per day, the most people free at the same time (month view); per hour, how many people in the plan are free the whole hour and who (from PLAN_AVAILABILITY of current members), the best hours, and who hasn't marked yet.
 - **Poll results:** votes per suggestion, the leaders (`location_poll_leaders()`), who voted. Poll state: none / open (opened_at set, closed_at null) / tied (closed_at set), only while there's no location.
 - **Invitation expired:** created_at more than 30 days ago.
 
