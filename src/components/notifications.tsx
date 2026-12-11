@@ -4,6 +4,7 @@ import { useBusy } from "@/lib/use-busy";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState, useSyncExternalStore, useTransition } from "react";
+import { createPortal } from "react-dom";
 import { Avatar } from "@/components/avatar";
 import { Overlay } from "@/components/overlay";
 import { markAllRead, notificationItem, unreadCount } from "@/app/(app)/notification-actions";
@@ -232,7 +233,10 @@ function PollResult({ n, onClose }: { n: NotificationItem; onClose: () => void }
     return () => document.removeEventListener("keydown", onKey);
   }, [onClose]);
   const { main, rest } = resultText(n);
-  return (
+  // On <body>: inside the sticky header (its own stacking context) an open plan sheet would cover it
+  const inBrowser = useSyncExternalStore(noSubscribe, () => true, () => false);
+  if (!inBrowser) return null;
+  return createPortal(
     <div className="fixed inset-0 z-[60] flex items-center justify-center p-6">
       <button type="button" aria-label="Close" className="absolute inset-0 bg-navy/45" onClick={onClose} />
       <div
@@ -270,9 +274,11 @@ function PollResult({ n, onClose }: { n: NotificationItem; onClose: () => void }
           Yay, got it
         </button>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
+const noSubscribe = () => () => {};
 
 /** A new notification, shown briefly under the header */
 function Toast({ n, onClose }: { n: NotificationItem; onClose: () => void }) {

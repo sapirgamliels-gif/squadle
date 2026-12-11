@@ -73,10 +73,19 @@ async function toItems(supabase: SupabaseClient, me: string, rows: Row[]): Promi
   const myStatus = new Map((mine ?? []).map((r) => [r.plan_id, r.status as ParticipationStatus]));
   // Plans whose date came out of "Find a time": someone marked availability in them (RLS: plans I'm in)
   const updated = [...new Set(rows.filter((r) => r.type === "plan_updated" && r.plan_id).map((r) => r.plan_id!))];
-  const { data: marked } = updated.length
-    ? await supabase.from("plan_availability").select("plan_id").in("plan_id", updated).limit(1000)
-    : { data: [] as { plan_id: number }[] };
+  // Plans whose place came out of a poll: deciding the place clears location_poll_opened_at, so a
+  // decided poll is known by its votes (only a poll has votes; RLS: plans I'm in)
+  const decided = [...new Set(rows.filter((r) => r.type === "location_decided" && r.plan_id).map((r) => r.plan_id!))];
+  const [{ data: marked }, { data: voted }] = await Promise.all([
+    updated.length
+      ? supabase.from("plan_availability").select("plan_id").in("plan_id", updated).limit(1000)
+      : { data: [] as { plan_id: number }[] },
+    decided.length
+      ? supabase.from("plan_location_suggestions").select("plan_id, plan_location_votes!inner(user_id)").in("plan_id", decided).limit(1000)
+      : { data: [] as { plan_id: number }[] },
+  ]);
   const timePoll = new Set((marked ?? []).map((r) => r.plan_id));
+  const placePoll = new Set((voted ?? []).map((r) => r.plan_id));
 
   return rows.map((r) => ({
     notification_id: r.notification_id,
@@ -91,7 +100,7 @@ async function toItems(supabase: SupabaseClient, me: string, rows: Row[]): Promi
       location: r.plan.location,
       plan_date: r.plan.plan_date,
       start_time: r.plan.start_time,
-      place_poll: r.plan.location_poll_opened_at !== null,
+      place_poll: r.plan.location_poll_opened_at !== null || placePoll.has(r.plan.plan_id),
       time_poll: timePoll.has(r.plan.plan_id),
     },
     plan_id: r.plan_id,
