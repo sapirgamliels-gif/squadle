@@ -139,6 +139,14 @@ Design the database as a relational model normalized to 3NF:
 - Progress is saved on the person's own row (main_tour_completed_at, plan_tour_completed_at), so it doesn't come back on another device. Skip counts as completed. Only the person can set or read them.
 - "Replay tour" on the profile (above Log out) runs the main tour again, on the demo squad.
 
+## ERD page (/erd)
+- A 3D entity relationship diagram of the database, in Chen notation as taught in our database course. The conceptual model, the course rules it follows, and where each part comes from in the database are in docs/ERD.md.
+- Public: /erd needs no login (it shows only the database's design, no one's data), so the link can go to the lecturer.
+- Desktop only: under 1024px it shows "Open Squadle on a computer to explore the ERD". The 3D code (three.js) is a separate chunk that only /erd downloads, and only on a wide screen.
+- Default view: entities, relationships and (min,max). Click an entity: the camera moves to it, its attributes unfold around it, and a side panel lists them with their meaning. Point at a relationship: it and its two entities light up, with a sentence reading its (min,max). Reset view, and a legend in Hebrew.
+- The page draws src/app/erd/erd-model.ts, made from docs/ERD.md. `npm run erd:check` compares it with docs/schema.json and docs/ERD.md (every table, column and foreign key mapped, nothing invented, the same (min,max)). Positions are in src/app/erd/erd-layout.ts, placed so no lines cross.
+- The link in the app's header comes with the new header menu (a separate change).
+
 ## Later (not now)
 - At the end of the project: a cool animated page that shows the full ERD/DSD of the app.
   To prepare for it, docs/DSD.md is kept up to date with every database change, and so is a machine-readable version of the schema, docs/schema.json (tables, columns, primary and foreign keys, relationships with cardinality). docs/schema.json is generated from the migrations by supabase/schema-json.sh, so the page can be generated from it.
