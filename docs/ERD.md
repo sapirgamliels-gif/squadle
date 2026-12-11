@@ -133,7 +133,7 @@ PLAN. Each one is a thing in itself: the same person can add many of them to the
 |---|---|---|---|---|
 | FRIENDSHIP | USER – befriends – USER (recursive) | <u>requester_id</u> + <u>addressee_id</u> (both USER keys, in their two roles) | status (pending / accepted / declined), created_at, responded_at | `friendships` (its pair is unique: `friendships_pair_uq`). The DSD also has the surrogate code `friendship_id` (decision 1) |
 | MEMBERSHIP | FRIEND_GROUP – contains – USER | <u>group_id</u> + <u>user_id</u> | added_at | `friend_group_members` (`member_id` is the user) |
-| PARTICIPATION | USER – takes part in – PLAN | <u>plan_id</u> + <u>user_id</u> | status (invited / requested / confirmed / declined / rejected / left), join_message, created_at, responded_at | `plan_participants` (unique `(plan_id, user_id)`). The DSD also has `participation_id` (decision 1) |
+| PARTICIPATION | USER – takes part in – PLAN (the host too: `handle_new_plan` adds them as confirmed) | <u>plan_id</u> + <u>user_id</u> | status (invited / requested / confirmed / declined / rejected / left), join_message, created_at, responded_at | `plan_participants` (unique `(plan_id, user_id)`). The DSD also has `participation_id` (decision 1) |
 | VOTE | USER – votes for – LOCATION_SUGGESTION | <u>suggestion_id</u> + <u>user_id</u> | voted_at | `plan_location_votes` |
 | SLOT_FRIEND_SHARE | FREE_SLOT – is shown to – USER | <u>slot_id</u> + <u>user_id</u> | — | `free_slot_visible_friends` |
 | SLOT_SQUAD_SHARE | FREE_SLOT – is shown to – FRIEND_GROUP | <u>slot_id</u> + <u>group_id</u> | — | `free_slot_visible_groups` |
@@ -146,7 +146,7 @@ PLAN. Each one is a thing in itself: the same person can add many of them to the
 
 (min,max) next to entity X = how many X instances relate to one instance of the other side. Each detail entity
 instance belongs to exactly one instance of each of its two entities, so (1,1) is always next to the regular entity,
-and (0,N) next to the detail entity. Each "Reads" sentence says which number sits next to which entity.
+and (0,N) next to the detail entity (except R16: every plan has at least its host, so (1,N)). Each "Reads" sentence says which number sits next to which entity.
 
 | # | Relationship (verb) | Side A (min,max) | Side B (min,max) | Reads | Source |
 |---|---|---|---|---|---|
@@ -165,7 +165,7 @@ and (0,N) next to the detail entity. Each "Reads" sentence says which number sit
 | R13 | sees plan | USER (1,1) | PLAN_FRIEND_SHARE (0,N) | Each plan friend share names exactly 1 user → (1,1) next to USER. Each user is chosen for 0..N plans → (0,N) next to PLAN_FRIEND_SHARE. | `plan_visible_friends.user_id` |
 | R14 | shares plan with squad | PLAN (1,1) | PLAN_SQUAD_SHARE (0,N) | Each plan squad share is of exactly 1 plan → (1,1) next to PLAN. Each plan is shared with 0..N chosen squads → (0,N) next to PLAN_SQUAD_SHARE. | `plan_visible_groups.plan_id` |
 | R15 | sees plan as squad | FRIEND_GROUP (1,1) | PLAN_SQUAD_SHARE (0,N) | Each plan squad share names exactly 1 squad → (1,1) next to FRIEND_GROUP. Each squad is chosen for 0..N plans → (0,N) next to PLAN_SQUAD_SHARE. | `plan_visible_groups.group_id` |
-| R16 | includes | PLAN (1,1) | PARTICIPATION (0,N) | Each participation is in exactly 1 plan → (1,1) next to PLAN. Each plan includes 0..N participations (the host isn't one of them: R1 records who hosts) → (0,N) next to PARTICIPATION. | `plan_participants.plan_id` |
+| R16 | includes | PLAN (1,1) | PARTICIPATION (1,N) | Each participation is in exactly 1 plan → (1,1) next to PLAN. Each plan includes 1..N participations (at least the host's: a trigger adds the host as confirmed, and the host can't leave) → (1,N) next to PARTICIPATION. | `plan_participants.plan_id` |
 | R17 | joins | USER (1,1) | PARTICIPATION (0,N) | Each participation is of exactly 1 user → (1,1) next to USER. Each user has 0..N participations → (0,N) next to PARTICIPATION. | `plan_participants.user_id` |
 | R18 | offers | USER (1,1) | AVAILABILITY (0,N) | Each free window belongs to exactly 1 user → (1,1) next to USER. Each user offers 0..N free windows → (0,N) next to AVAILABILITY. | `plan_availability.user_id` |
 | R19 | collects | PLAN (1,1) | AVAILABILITY (0,N) | Each free window is for exactly 1 plan → (1,1) next to PLAN. Each plan collects 0..N free windows → (0,N) next to AVAILABILITY. | `plan_availability.plan_id` |

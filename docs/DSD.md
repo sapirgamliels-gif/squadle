@@ -282,35 +282,39 @@ Rule: only the plan's host, for their own invitation.
 
 ## Relationships and cardinality (min, max)
 
+As in the course and in `docs/ERD.md`: the (min,max) next to table X says how many X rows relate to **one** row on the
+other side. For example, USERS (1,1) – hosts – (0,N) PLANS: each plan has exactly 1 host, so (1,1) is next to USERS;
+each user hosts 0..N plans, so (0,N) is next to PLANS.
+
 | # | Relationship | Side A (min,max) | Side B (min,max) | Meaning |
 |---|---|---|---|---|
-| 1 | USERS sends FRIENDSHIPS | USERS (0,N) | FRIENDSHIPS (1,1) | each request has one requester |
-| 2 | USERS receives FRIENDSHIPS | USERS (0,N) | FRIENDSHIPS (1,1) | each request has one addressee |
-| 3 | USERS owns FRIEND_GROUPS | USERS (0,N) | FRIEND_GROUPS (1,1) | a group has exactly one owner |
+| 1 | USERS sends FRIENDSHIPS | USERS (1,1) | FRIENDSHIPS (0,N) | each request has one requester |
+| 2 | USERS receives FRIENDSHIPS | USERS (1,1) | FRIENDSHIPS (0,N) | each request has one addressee |
+| 3 | USERS owns FRIEND_GROUPS | USERS (1,1) | FRIEND_GROUPS (0,N) | a group has exactly one owner |
 | 4 | FRIEND_GROUPS contains USERS (via FRIEND_GROUP_MEMBERS) | FRIEND_GROUPS (0,N) | USERS (0,N) | a group may be empty; a user may be in many lists |
-| 5 | USERS marks FREE_SLOTS | USERS (0,N) | FREE_SLOTS (1,1) | |
+| 5 | USERS marks FREE_SLOTS | USERS (1,1) | FREE_SLOTS (0,N) | |
 | 6 | FREE_SLOTS shown to FRIEND_GROUPS (via FREE_SLOT_VISIBLE_GROUPS) | FREE_SLOTS (0,N) | FRIEND_GROUPS (0,N) | only for `custom` slots |
 | 7 | FREE_SLOTS shown to USERS (via FREE_SLOT_VISIBLE_FRIENDS) | FREE_SLOTS (0,N) | USERS (0,N) | only for `custom` slots |
-| 8 | USERS hosts PLANS | USERS (0,N) | PLANS (1,1) | one host per plan |
+| 8 | USERS hosts PLANS | USERS (1,1) | PLANS (0,N) | one host per plan |
 | 9 | PLANS shown to FRIEND_GROUPS (via PLAN_VISIBLE_GROUPS) | PLANS (0,N) | FRIEND_GROUPS (0,N) | only for `custom` plans |
 | 10 | PLANS shown to USERS (via PLAN_VISIBLE_FRIENDS) | PLANS (0,N) | USERS (0,N) | only for `custom` plans |
-| 11 | PLANS has USERS (via PLAN_PARTICIPANTS) | PLANS (1,N) | USERS (0,N) | at least the host |
-| 12 | PLANS has PLAN_AVAILABILITY | PLANS (0,N) | PLAN_AVAILABILITY (1,1) | marks while the plan has no date |
-| 13 | PLANS album has PLAN_PHOTOS | PLANS (0,N) | PLAN_PHOTOS (1,1) | album starts empty |
-| 14 | USERS uploads PLAN_PHOTOS | USERS (0,N) | PLAN_PHOTOS (1,1) | |
-| 15 | PLANS album has PLAN_NOTES | PLANS (0,N) | PLAN_NOTES (1,1) | |
-| 16 | USERS writes PLAN_NOTES | USERS (0,N) | PLAN_NOTES (1,1) | |
-| 17 | USERS receives NOTIFICATIONS | USERS (0,N) | NOTIFICATIONS (1,1) | |
-| 18 | USERS causes NOTIFICATIONS | USERS (0,N) | NOTIFICATIONS (0,1) | actor is optional |
-| 19 | FRIENDSHIPS referenced by NOTIFICATIONS | FRIENDSHIPS (0,N) | NOTIFICATIONS (0,1) | |
-| 20 | PLANS referenced by NOTIFICATIONS | PLANS (0,N) | NOTIFICATIONS (0,1) | |
-| 21 | FRIENDSHIPS hold PENDING_PLAN_INVITES | FRIENDSHIPS (0,N) | PENDING_PLAN_INVITES (1,1) | only while the request is pending |
-| 22 | PLANS hold PENDING_PLAN_INVITES | PLANS (0,N) | PENDING_PLAN_INVITES (1,1) | |
-| 23 | USERS marks PLAN_AVAILABILITY | USERS (0,N) | PLAN_AVAILABILITY (1,1) | |
-| 24 | PLANS has PLAN_LOCATION_SUGGESTIONS | PLANS (0,N) | PLAN_LOCATION_SUGGESTIONS (1,1) | |
-| 25 | USERS suggests PLAN_LOCATION_SUGGESTIONS | USERS (0,N) | PLAN_LOCATION_SUGGESTIONS (1,1) | |
+| 11 | PLANS has USERS (via PLAN_PARTICIPANTS) | PLANS (0,N) | USERS (1,N) | at least the host: a trigger adds the host as a confirmed participant, and the host can't leave |
+| 12 | PLANS has PLAN_AVAILABILITY | PLANS (1,1) | PLAN_AVAILABILITY (0,N) | marks while the plan has no date |
+| 13 | PLANS album has PLAN_PHOTOS | PLANS (1,1) | PLAN_PHOTOS (0,N) | album starts empty |
+| 14 | USERS uploads PLAN_PHOTOS | USERS (1,1) | PLAN_PHOTOS (0,N) | |
+| 15 | PLANS album has PLAN_NOTES | PLANS (1,1) | PLAN_NOTES (0,N) | |
+| 16 | USERS writes PLAN_NOTES | USERS (1,1) | PLAN_NOTES (0,N) | |
+| 17 | USERS receives NOTIFICATIONS | USERS (1,1) | NOTIFICATIONS (0,N) | |
+| 18 | USERS causes NOTIFICATIONS | USERS (0,1) | NOTIFICATIONS (0,N) | actor is optional |
+| 19 | FRIENDSHIPS referenced by NOTIFICATIONS | FRIENDSHIPS (0,1) | NOTIFICATIONS (0,N) | |
+| 20 | PLANS referenced by NOTIFICATIONS | PLANS (0,1) | NOTIFICATIONS (0,N) | |
+| 21 | FRIENDSHIPS hold PENDING_PLAN_INVITES | FRIENDSHIPS (1,1) | PENDING_PLAN_INVITES (0,N) | only while the request is pending |
+| 22 | PLANS hold PENDING_PLAN_INVITES | PLANS (1,1) | PENDING_PLAN_INVITES (0,N) | |
+| 23 | USERS marks PLAN_AVAILABILITY | USERS (1,1) | PLAN_AVAILABILITY (0,N) | |
+| 24 | PLANS has PLAN_LOCATION_SUGGESTIONS | PLANS (1,1) | PLAN_LOCATION_SUGGESTIONS (0,N) | |
+| 25 | USERS suggests PLAN_LOCATION_SUGGESTIONS | USERS (1,1) | PLAN_LOCATION_SUGGESTIONS (0,N) | |
 | 26 | USERS vote for PLAN_LOCATION_SUGGESTIONS (via PLAN_LOCATION_VOTES) | USERS (0,N) | PLAN_LOCATION_SUGGESTIONS (0,N) | at most one vote per person per plan |
-| 27 | USERS invites INVITATIONS | USERS (0,N) | INVITATIONS (1,1) | |
+| 27 | USERS invites INVITATIONS | USERS (1,1) | INVITATIONS (0,N) | |
 | 28 | USERS joined through INVITATIONS | USERS (0,1) | INVITATIONS (0,1) | used_by is set once, and is unique |
 | 29 | INVITATIONS invite to PLANS (via INVITATION_PLANS) | INVITATIONS (0,N) | PLANS (0,N) | |
 
