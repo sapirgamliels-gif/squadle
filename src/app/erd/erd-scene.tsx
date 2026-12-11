@@ -90,7 +90,7 @@ export function ErdScene({ selected, shown, hovered, onSelect, onHover, onClosed
                     transparent
                     opacity={opacity}
                   />
-                  <Html position={[c.x, Y, c.z]} center distanceFactor={SCALE} pointerEvents="none" zIndexRange={[20, 0]}>
+                  <Html position={[c.x, Y, c.z]} center distanceFactor={SCALE} wrapperClass="pointer-events-none" className="pointer-events-none" zIndexRange={[20, 0]}>
                     <span
                       className="block whitespace-nowrap rounded-full bg-sky/80 px-1 text-[17px] font-bold leading-tight"
                       style={{ color, opacity }}
@@ -109,13 +109,14 @@ export function ErdScene({ selected, shown, hovered, onSelect, onHover, onClosed
               onOver={() => onHover(rel.id)}
               onOut={() => onHover(null)}
             />
-            {rel.attrs?.map((attr, i) => {
-              // A relationship's own attribute hangs off its diamond
+            {/* A relationship's own attribute hangs off its diamond: shown with the relationship or either entity open */}
+            {(on || selected === rel.a.entity || selected === rel.b.entity) &&
+              rel.attrs?.map((attr, i) => {
               const at = { x: d.x + 2.6, z: d.z - 1.6 - i * 1.6 };
               return (
                 <group key={attr.name}>
                   <Line points={[[d.x, Y, d.z], [at.x, Y, at.z]]} color={color} lineWidth={1.2} transparent opacity={opacity} />
-                  <Html position={[at.x, Y, at.z]} center distanceFactor={SCALE} pointerEvents="none" zIndexRange={[20, 0]}>
+                  <Html position={[at.x, Y, at.z]} center distanceFactor={SCALE} wrapperClass="pointer-events-none" className="pointer-events-none" zIndexRange={[20, 0]}>
                     <Ellipse attr={attr} small style={{ opacity }} />
                   </Html>
                 </group>
@@ -152,7 +153,7 @@ export function ErdScene({ selected, shown, hovered, onSelect, onHover, onClosed
               />
               <Edges color={lit.has(e.id) || selected === e.id ? HIGHLIGHT : NAVY} lineWidth={lit.has(e.id) ? 3 : 1.5} />
             </mesh>
-            <Html position={[0, BOX_H / 2 + 0.01, 0]} center distanceFactor={SCALE} pointerEvents="none" zIndexRange={[30, 0]}>
+            <Html position={[0, BOX_H / 2 + 0.01, 0]} center distanceFactor={SCALE} wrapperClass="pointer-events-none" className="pointer-events-none" zIndexRange={[30, 0]}>
               <span
                 data-erd-entity={e.id}
                 className={`block whitespace-nowrap rounded-md px-1 font-bold tracking-wide ${e.id === "USER" || e.id === "PLAN" ? "text-[30px]" : "text-[17px]"}`}
@@ -212,7 +213,7 @@ function Diamond({
         <meshStandardMaterial color="#ffffff" transparent opacity={opacity} />
         <Edges color={color} lineWidth={color === NAVY ? 1.5 : 2.5} />
       </mesh>
-      <Html position={[0, 0.2, 0]} center distanceFactor={SCALE} pointerEvents="none" zIndexRange={[25, 0]}>
+      <Html position={[0, 0.2, 0]} center distanceFactor={SCALE} wrapperClass="pointer-events-none" className="pointer-events-none" zIndexRange={[25, 0]}>
         <span
           data-erd-rel={label}
           className="block whitespace-nowrap rounded-full bg-white/70 px-1 text-[17px] font-semibold italic leading-none"
@@ -269,7 +270,7 @@ function AttrView({ node, center, progress }: { node: AttrNode; center: P2; prog
     <>
       <Line ref={line} points={[[center.x, Y, center.z], [center.x, Y, center.z]]} color={NAVY} lineWidth={1.2} />
       <group ref={group} position={[center.x, Y, center.z]}>
-        <Html center distanceFactor={SCALE} pointerEvents="none" zIndexRange={[40, 30]}>
+        <Html center distanceFactor={SCALE} wrapperClass="pointer-events-none" className="pointer-events-none" zIndexRange={[40, 30]}>
           <div ref={holder} style={{ opacity: 0 }}>
             <Ellipse attr={node.attr} small={node.depth > 0} />
           </div>
