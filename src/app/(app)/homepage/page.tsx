@@ -3,6 +3,7 @@ import { requireUser } from "@/lib/auth";
 import { addMonths, monthGrid, monthKey, parseMonth, todayIL } from "@/lib/calendar";
 import { getFriendships, getMyGroups } from "@/lib/friends";
 import { getPlanDetail } from "@/lib/plans";
+import { TourCards } from "./tour-cards";
 import type { ParticipationStatus, PlanStatus, Visibility } from "@/lib/types";
 import { Calendar } from "./calendar";
 import { OVERLAP_COOKIE, readOverlapFilter } from "./overlap-filter";
@@ -87,23 +88,26 @@ export default async function HomePage({ searchParams }: PageProps<"/homepage">)
   const next = addMonths(year, month, 1);
 
   return (
-    <Calendar
-      year={year}
-      month={month}
-      weeks={weeks}
-      today={today}
-      prevMonth={monthKey(prev.year, prev.month)}
-      nextMonth={monthKey(next.year, next.month)}
-      me={{ user_id: profile.user_id, first_name: profile.first_name, last_name: profile.last_name, avatar_url: profile.avatar_url }}
-      friends={friends.map((f) => f.person)}
-      groups={groups}
-      slots={slots}
-      plans={plans}
-      undated={undated}
-      monthParam={typeof params.month === "string" ? params.month : null}
-      openPlan={openPlan}
-      planNotFound={planParam !== null && !openPlan}
-      overlapFilter={overlapFilter}
-    />
+    <>
+      <TourCards />
+      <Calendar
+        year={year}
+        month={month}
+        weeks={weeks}
+        today={today}
+        prevMonth={monthKey(prev.year, prev.month)}
+        nextMonth={monthKey(next.year, next.month)}
+        me={{ user_id: profile.user_id, first_name: profile.first_name, last_name: profile.last_name, avatar_url: profile.avatar_url }}
+        friends={friends.map((f) => f.person)}
+        groups={groups}
+        slots={slots}
+        plans={plans}
+        undated={undated}
+        monthParam={typeof params.month === "string" ? params.month : null}
+        openPlan={openPlan}
+        planNotFound={planParam !== null && !openPlan}
+        overlapFilter={overlapFilter}
+      />
+    </>
   );
 }

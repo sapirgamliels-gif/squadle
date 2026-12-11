@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { deleteGroup, saveGroup } from "./friend-actions";
 import { Avatar } from "@/components/avatar";
 import { fullName, shortName } from "@/lib/format";
+import { useDemo } from "@/components/tour/tour-provider";
 import type { FriendGroup, FriendLink } from "@/lib/friends";
 
 /**
@@ -17,8 +18,8 @@ export function FriendGroups({ groups, friends }: { groups: FriendGroup[]; frien
     <div className="space-y-3">
       {groups.length === 0 && editing !== "new" && (
         <p className="sq-muted">
-          Groups like &quot;Close Friends&quot; or &quot;Work Crew&quot; make it quick to pick who sees your free time and
-          plans. Only you see your groups.
+          Squads like &quot;Close Friends&quot; or &quot;Work Crew&quot; make it quick to pick who sees your free time and
+          plans. Only you see your squads.
         </p>
       )}
       {groups.map((g) =>
@@ -42,8 +43,8 @@ export function FriendGroups({ groups, friends }: { groups: FriendGroup[]; frien
       {editing === "new" ? (
         <GroupEditor friends={friends} onDone={() => setEditing(null)} />
       ) : (
-        <button type="button" className="sq-btn sq-btn--secondary" onClick={() => setEditing("new")}>
-          New group
+        <button type="button" data-tour="new-squad" className="sq-btn sq-btn--secondary" onClick={() => setEditing("new")}>
+          New squad
         </button>
       )}
     </div>
@@ -62,6 +63,8 @@ function GroupEditor({ group, friends, onDone }: { group?: FriendGroup; friends:
   const [error, setError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [pending, start] = useTransition();
+  // The product tour's demo squad is shown, never saved
+  const demo = useDemo();
 
   const toggle = (id: string) => setMembers((m) => (m.includes(id) ? m.filter((x) => x !== id) : [...m, id]));
 
@@ -70,6 +73,7 @@ function GroupEditor({ group, friends, onDone }: { group?: FriendGroup; friends:
       className="sq-card space-y-4"
       onSubmit={(e) => {
         e.preventDefault();
+        if (demo) return;
         start(async () => {
           const res = await saveGroup(group?.group_id ?? null, name, members);
           if (!res.ok) return setError(res.error);
@@ -78,7 +82,7 @@ function GroupEditor({ group, friends, onDone }: { group?: FriendGroup; friends:
       }}
     >
       <label className="block">
-        <span className="sq-label">Group name</span>
+        <span className="sq-label">Squad name</span>
         <input
           value={name}
           onChange={(e) => setName(e.target.value)}
@@ -91,7 +95,7 @@ function GroupEditor({ group, friends, onDone }: { group?: FriendGroup; friends:
       <fieldset>
         <legend className="sq-label">Who&apos;s in it</legend>
         {friends.length === 0 ? (
-          <p className="sq-muted">Add friends first, then put them in groups.</p>
+          <p className="sq-muted">Add friends first, then put them in squads.</p>
         ) : (
           <ul className="max-h-72 overflow-y-auto">
             {friends.map(({ person }) => (
@@ -118,7 +122,7 @@ function GroupEditor({ group, friends, onDone }: { group?: FriendGroup; friends:
       )}
       <div className="flex gap-2">
         <button type="submit" className="sq-btn sq-btn--primary" disabled={pending} aria-busy={pending && !confirmDelete}>
-          {pending ? "Saving…" : "Save group"}
+          {pending ? "Saving…" : "Save squad"}
         </button>
         <button type="button" className="sq-btn sq-btn--ghost" onClick={onDone} disabled={pending}>
           Cancel
@@ -134,6 +138,7 @@ function GroupEditor({ group, friends, onDone }: { group?: FriendGroup; friends:
               disabled={pending}
               aria-busy={pending}
               onClick={() =>
+                !demo &&
                 start(async () => {
                   const res = await deleteGroup(group.group_id);
                   if (!res.ok) return setError(res.error);
@@ -149,7 +154,7 @@ function GroupEditor({ group, friends, onDone }: { group?: FriendGroup; friends:
           </div>
         ) : (
           <button type="button" className="sq-muted font-semibold hover:underline" onClick={() => setConfirmDelete(true)}>
-            Delete group
+            Delete squad
           </button>
         ))}
     </form>

@@ -167,7 +167,7 @@ export function FindATime({
   const [sheet, setSheet] = useState<Range | null>(null);
 
   return (
-    <section className="space-y-3" aria-labelledby="find-a-time">
+    <section className="space-y-3" aria-labelledby="find-a-time" data-tour="find-a-time">
       <div>
         <h3 id="find-a-time" className="sq-card-title">Find a time</h3>
         <p className="sq-muted">

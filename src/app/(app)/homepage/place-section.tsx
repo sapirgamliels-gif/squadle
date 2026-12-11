@@ -339,13 +339,13 @@ function BeforePoll({
   const list = plan.suggestions;
 
   return (
-    <section className="space-y-3" aria-labelledby="place-ideas">
+    <section className="space-y-3" aria-labelledby="place-ideas" data-tour="place">
       <div>
         <h3 id="place-ideas" className="sq-card-title">Where should we go?</h3>
         <p className="sq-muted">
           {plan.isHost
             ? list.length > 0
-              ? "Tap a place to go with it, or send a poll and let the group decide."
+              ? "Tap a place to go with it, or send a poll and let everyone decide."
               : "Suggest places, or set the place yourself."
             : `Suggest a place. ${shortName(plan.host)} decides or sends a poll.`}
         </p>
@@ -461,7 +461,7 @@ function Poll({ plan, me, pending, run }: { plan: PlanDetail; me: string; pendin
   };
 
   return (
-    <section className="space-y-3" aria-labelledby="place-poll">
+    <section className="space-y-3" aria-labelledby="place-poll" data-tour="place">
       <div>
         <h3 id="place-poll" className="sq-card-title">
           {options.length === 2 ? "This or that?" : "Where should we go?"}
@@ -509,7 +509,7 @@ function Tie({ plan, pending, run }: { plan: PlanDetail; pending: boolean; run: 
   const top = Math.max(0, ...plan.suggestions.map((s) => s.voters.length));
   const tied = plan.suggestions.filter((s) => s.voters.length === top);
   return (
-    <section className="space-y-3" aria-labelledby="place-tie">
+    <section className="space-y-3" aria-labelledby="place-tie" data-tour="place">
       <div>
         <h3 id="place-tie" className="sq-card-title">It&apos;s a tie!</h3>
         <p className="sq-muted">

@@ -4,6 +4,7 @@ import { refresh as refreshRoute } from "next/cache";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { requireUser } from "@/lib/auth";
 import { getPlanDetail, type PlanDetail } from "@/lib/plans";
+import { squadWords } from "@/lib/format";
 import { todayIL, type Ymd } from "@/lib/calendar";
 import { overlapWindows, type SlotLike } from "@/lib/overlap";
 import type { Visibility } from "@/lib/types";
@@ -47,7 +48,7 @@ const KNOWN = [
 ];
 const fail = (message: string | undefined, fallback = "That didn't go through. Try again"): PlanResult => ({
   ok: false,
-  error: KNOWN.find((k) => message?.includes(k)) ?? fallback,
+  error: squadWords(KNOWN.find((k) => message?.includes(k)) ?? fallback),
 });
 // Re-render the page being looked at (calendar and open plan). Unlike revalidatePath, this keeps the
 // other pages the browser already fetched, so it doesn't re-download them all after every tap.

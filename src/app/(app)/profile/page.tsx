@@ -9,6 +9,7 @@ import { ProfileForm } from "./profile-form";
 import { FriendSearch } from "./friend-search";
 import { RemoveButton, RequestButtons } from "./friend-buttons";
 import { FriendGroups } from "./friend-groups";
+import { DemoSwap, ReplayTour } from "./demo-swap";
 
 /** SPEC 2.2 /profile: my details, friends (search by phone, requests) and private Friend Groups */
 export default async function ProfilePage() {
@@ -34,67 +35,74 @@ export default async function ProfilePage() {
           <FriendSearch />
         </div>
 
-        {incoming.length > 0 && (
-          <div className="sq-card">
-            <h3 className="sq-card-title">Friend requests</h3>
-            <ul>
-              {incoming.map(({ friendship_id, person }) => (
-                <PersonRow key={friendship_id} person={person} detail="Wants to be friends">
-                  <RequestButtons friendshipId={friendship_id} name={fullName(person)} />
-                </PersonRow>
-              ))}
-            </ul>
-          </div>
-        )}
-
-        <div className="sq-card">
-          <h3 className="sq-card-title">
-            Your friends <span className="sq-muted">({friends.length})</span>
-          </h3>
-          {friends.length === 0 ? (
-            <p className="sq-muted mt-1">Find friends by their phone number to start planning together.</p>
-          ) : (
-            <ul>
-              {friends.map(({ friendship_id, person }) => (
-                <PersonRow key={friendship_id} person={person}>
-                  <RemoveButton friendshipId={friendship_id} name={fullName(person)} />
-                </PersonRow>
-              ))}
-            </ul>
+        <DemoSwap show="friends">
+          {incoming.length > 0 && (
+            <div className="sq-card">
+              <h3 className="sq-card-title">Friend requests</h3>
+              <ul>
+                {incoming.map(({ friendship_id, person }) => (
+                  <PersonRow key={friendship_id} person={person} detail="Wants to be friends">
+                    <RequestButtons friendshipId={friendship_id} name={fullName(person)} />
+                  </PersonRow>
+                ))}
+              </ul>
+            </div>
           )}
-        </div>
 
-        {outgoing.length > 0 && (
           <div className="sq-card">
-            <h3 className="sq-card-title">Waiting for an answer</h3>
-            <ul>
-              {outgoing.map(({ friendship_id, person }) => (
-                <PersonRow key={friendship_id} person={person} detail="Request sent">
-                  <RemoveButton
-                    friendshipId={friendship_id}
-                    name={fullName(person)}
-                    label="Cancel"
-                    confirmLabel="Yes, cancel"
-                  />
-                </PersonRow>
-              ))}
-            </ul>
+            <h3 className="sq-card-title">
+              Your friends <span className="sq-muted">({friends.length})</span>
+            </h3>
+            {friends.length === 0 ? (
+              <p className="sq-muted mt-1">Find friends by their phone number to start planning together.</p>
+            ) : (
+              <ul>
+                {friends.map(({ friendship_id, person }) => (
+                  <PersonRow key={friendship_id} person={person}>
+                    <RemoveButton friendshipId={friendship_id} name={fullName(person)} />
+                  </PersonRow>
+                ))}
+              </ul>
+            )}
           </div>
-        )}
+
+          {outgoing.length > 0 && (
+            <div className="sq-card">
+              <h3 className="sq-card-title">Waiting for an answer</h3>
+              <ul>
+                {outgoing.map(({ friendship_id, person }) => (
+                  <PersonRow key={friendship_id} person={person} detail="Request sent">
+                    <RemoveButton
+                      friendshipId={friendship_id}
+                      name={fullName(person)}
+                      label="Cancel"
+                      confirmLabel="Yes, cancel"
+                    />
+                  </PersonRow>
+                ))}
+              </ul>
+            </div>
+          )}
+        </DemoSwap>
       </section>
 
       <section className="space-y-3" aria-labelledby="groups-title">
         <h2 id="groups-title" className="sq-section">
-          Friend groups
+          Your squads
         </h2>
-        <FriendGroups groups={groups} friends={friends} />
+        <DemoSwap show="squads">
+          <FriendGroups groups={groups} friends={friends} />
+        </DemoSwap>
       </section>
 
-      <form action={signOut}>
-        <SubmitButton variant="ghost" pendingText="Logging out…">
-          Log out
-        </SubmitButton>
-      </form>
+      <div className="space-y-2">
+        <ReplayTour />
+        <form action={signOut}>
+          <SubmitButton variant="ghost" pendingText="Logging out…">
+            Log out
+          </SubmitButton>
+        </form>
+      </div>
     </div>
   );
 }

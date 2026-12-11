@@ -26,8 +26,17 @@ const FRIEND_COLORS: FriendColor[] = Object.values(squadle.colors.friends);
 /** A fixed color for each friend, by their position in the group */
 export const friendColor = (index: number): FriendColor => FRIEND_COLORS[index % FRIEND_COLORS.length];
 
+/** The tour's demo friends each get their own color (src/lib/demo-data.ts) */
+const DEMO_COLORS: Record<string, FriendColor> = {
+  "demo-maya": squadle.colors.friends.pink,
+  "demo-noam": squadle.colors.friends.orange,
+  "demo-tal": squadle.colors.friends.violet,
+  "demo-yoni": squadle.colors.friends.green,
+};
+
 /** A stable color for a user outside a group context, derived from their id */
 export function colorForId(id: string): FriendColor {
+  if (DEMO_COLORS[id]) return DEMO_COLORS[id];
   let hash = 0;
   for (const ch of id) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
   return friendColor(hash);

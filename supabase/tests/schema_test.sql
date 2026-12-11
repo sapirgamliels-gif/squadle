@@ -617,3 +617,30 @@ begin
     raise exception 'the host isn''t told about their own change';
   end if;
 end $$;
+
+\echo '=== TOUR: each person saves their own tour progress, and only they can read it'
+set role authenticated;
+set request.jwt.claim.sub = :a;
+update users set main_tour_completed_at = now() where user_id = :a;
+do $$ begin
+  if (select main_tour_completed_at from my_profile()) is null then
+    raise exception 'Ana should see that she finished the tour';
+  end if;
+  if (select plan_tour_completed_at from my_profile()) is not null then
+    raise exception 'the plan tour is still open for Ana';
+  end if;
+end $$;
+\echo '--- someone else''s progress'
+update users set main_tour_completed_at = now() where user_id = :b;
+reset role;
+do $$ begin
+  if (select main_tour_completed_at from users where user_id = '00000000-0000-0000-0000-0000000000b1') is not null then
+    raise exception 'Ana must not be able to mark Ben''s tour as done';
+  end if;
+end $$;
+set role authenticated;
+set request.jwt.claim.sub = :b;
+\echo 'EXPECT ERR others can''t read tour progress'
+select main_tour_completed_at from users where user_id = :a;
+\echo '--- nothing else opens up'
+reset role;

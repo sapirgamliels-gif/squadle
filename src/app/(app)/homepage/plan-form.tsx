@@ -190,8 +190,8 @@ export function PlanForm({
       </label>
       <p className="sq-muted -mt-2">
         {placeLocked
-          ? "The group is deciding the place in a poll."
-          : "Leave the date or place open and the group helps decide."}
+          ? "Everyone is deciding the place in a poll."
+          : "Leave the date or place open and everyone helps decide."}
       </p>
 
       <AudiencePicker

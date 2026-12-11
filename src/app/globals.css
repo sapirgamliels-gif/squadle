@@ -263,3 +263,23 @@ button[aria-busy="true"]::before {
 button[aria-busy="true"] {
   cursor: progress;
 }
+
+/* Product tour: each step's card content fades in */
+@keyframes sq-tour-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Product tour: an element scrolled to for a step stays clear of the sticky header (on the page) */
+[data-tour] {
+  scroll-margin-top: 104px;
+}
+[role="dialog"] [data-tour] {
+  scroll-margin-top: 16px;
+}

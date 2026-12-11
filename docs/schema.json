@@ -1201,6 +1201,22 @@
                     "nullable": false,
                     "references": null,
                     "primary_key": false
+                },
+                {
+                    "name": "main_tour_completed_at",
+                    "type": "timestamp with time zone",
+                    "default": null,
+                    "nullable": true,
+                    "references": null,
+                    "primary_key": false
+                },
+                {
+                    "name": "plan_tour_completed_at",
+                    "type": "timestamp with time zone",
+                    "default": null,
+                    "nullable": true,
+                    "references": null,
+                    "primary_key": false
                 }
             ],
             "description": "People on Squadle: name, unique email and phone, photo. One row per auth account.",

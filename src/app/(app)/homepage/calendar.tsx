@@ -16,6 +16,7 @@ import { PlanPanel } from "./plan-panel";
 import type { CalendarPlan, CalendarSlot } from "./types";
 import { saveOverlapFilter, validOverlapFilter, type OverlapFilter } from "./overlap-filter";
 import { shortName } from "@/lib/format";
+import { useTour } from "@/components/tour/tour-provider";
 
 export type CalendarProps = {
   year: number;
@@ -47,20 +48,28 @@ const heatClass = (n: number) => HEAT[Math.min(n, 4)];
 type Filter = OverlapFilter;
 
 export function Calendar(props: CalendarProps) {
-  const { year, month, weeks, today, prevMonth, nextMonth, me, friends, groups, slots, plans, undated } = props;
-  const { monthParam, openPlan, planNotFound } = props;
+  const { year, month, weeks, today, prevMonth, nextMonth, me, monthParam } = props;
   const router = useRouter();
+  // The product tour shows its demo squad instead of my data (display only, DECISIONS "Product tour").
+  // My real data stays as it is underneath and comes back the moment the tour ends.
+  const { demo, demoPlanOpen } = useTour();
+  const { friends, groups, slots, plans, undated } = demo ?? props;
+  const openPlan = demo ? (demoPlanOpen ? demo.fridayDrinks : null) : props.openPlan;
+  const planNotFound = !demo && props.planNotFound;
   const [picked, pickFilter] = useState<Filter>(props.overlapFilter);
   const filter = useMemo(
     () =>
-      validOverlapFilter(
-        picked,
-        groups.map((g) => g.group_id),
-        friends.map((f) => f.user_id),
-      ),
-    [picked, groups, friends],
+      demo
+        ? ({ kind: "all" } as const)
+        : validOverlapFilter(
+            picked,
+            groups.map((g) => g.group_id),
+            friends.map((f) => f.user_id),
+          ),
+    [demo, picked, groups, friends],
   );
   const setFilter = (f: Filter) => {
+    if (demo) return;
     pickFilter(f);
     saveOverlapFilter(f, me.user_id);
   };
@@ -118,16 +127,16 @@ export function Calendar(props: CalendarProps) {
       </div>
 
       <div className="flex gap-2">
-        <button type="button" className="sq-btn sq-btn--primary flex-1" onClick={() => setPlanForm({})}>
+        <button type="button" data-tour="make-plan" className="sq-btn sq-btn--primary flex-1" onClick={() => !demo && setPlanForm({})}>
           Make a plan
         </button>
-        <Link href="/history" className="sq-btn sq-btn--secondary !w-auto shrink-0 !px-5">
+        <Link href="/history" data-tour="memories" className="sq-btn sq-btn--secondary !w-auto shrink-0 !px-5">
           Memories
         </Link>
       </div>
 
       {/* Heatmap filter */}
-      <div className="space-y-2">
+      <div className="space-y-2" data-tour="overlap">
         <label className="flex items-center gap-2">
           <span className="sq-muted shrink-0 font-semibold">Show overlap for</span>
           <select
@@ -175,7 +184,7 @@ export function Calendar(props: CalendarProps) {
         )}
       </div>
 
-      <div className="sq-card !p-2 md:!p-3">
+      <div className="sq-card !p-2 md:!p-3" data-tour="calendar">
         <div className="grid grid-cols-7 text-center text-[13px] font-semibold text-muted">
           {WEEKDAYS.map((d) => (
             <div key={d} className="py-1.5">
@@ -206,8 +215,9 @@ export function Calendar(props: CalendarProps) {
               <button
                 key={date}
                 type="button"
-                onClick={() => setOpenDay(date)}
+                onClick={() => !demo && setOpenDay(date)}
                 aria-label={label}
+                data-tour={demo && date === demo.tourDay ? "free-day" : undefined}
                 className={`relative flex aspect-square min-h-11 flex-col items-center justify-between rounded-xl p-1 text-[15px] transition hover:ring-2 hover:ring-blue/40 md:aspect-[4/3] md:p-1.5 ${
                   heatClass(h)
                 } ${inMonth ? "" : "opacity-40"} ${date === today ? "ring-2 ring-navy" : ""}`}
@@ -265,7 +275,7 @@ export function Calendar(props: CalendarProps) {
         </section>
       )}
 
-      {planForm && (
+      {planForm && !demo && (
         <Overlay title="Make a plan" onClose={closeForm}>
           <PlanForm
             start={planForm}
@@ -282,7 +292,7 @@ export function Calendar(props: CalendarProps) {
       )}
 
       {openPlan && (
-        <PlanPanel key={openPlan.plan_id} plan={openPlan} friends={friends} groups={groups} onClose={closePlan} />
+        <PlanPanel key={openPlan.plan_id} plan={openPlan} friends={friends} groups={groups} onClose={demo ? () => {} : closePlan} />
       )}
       {planNotFound && (
         <Overlay title="Plan not found" onClose={closePlan}>
@@ -290,7 +300,7 @@ export function Calendar(props: CalendarProps) {
         </Overlay>
       )}
 
-      {openDay && !openPlan && !planForm && (
+      {openDay && !openPlan && !planForm && !demo && (
         <DayPanel
           date={openDay}
           today={today}
