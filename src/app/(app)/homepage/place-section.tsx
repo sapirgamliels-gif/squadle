@@ -360,7 +360,7 @@ function BeforePoll({
           onTap={plan.isHost ? (o) => setConfirm(o) : undefined}
           canRemove={(o) => o.by.user_id === me || plan.isHost}
           onRemove={(o) =>
-            run(() => removeSuggestion(o.suggestion_id), undefined, (p) => ({
+            run(() => removeSuggestion(plan.plan_id, o.suggestion_id), undefined, (p) => ({
               ...p,
               suggestions: p.suggestions.filter((x) => x.suggestion_id !== o.suggestion_id),
             }))

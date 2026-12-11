@@ -1,12 +1,15 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { refresh as refreshRoute } from "next/cache";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { requireUser } from "@/lib/auth";
+import { getPlanDetail, type PlanDetail } from "@/lib/plans";
 import { todayIL, type Ymd } from "@/lib/calendar";
 import { overlapWindows, type SlotLike } from "@/lib/overlap";
 import type { Visibility } from "@/lib/types";
 
-export type PlanResult = { ok: true; planId?: number } | { ok: false; error: string };
+/** plan: the plan as it is now, for changes that only show inside the open plan (no full refresh) */
+export type PlanResult = { ok: true; planId?: number; plan?: PlanDetail } | { ok: false; error: string };
 
 // Messages from the database rules that are already written for people
 const KNOWN = [
@@ -46,7 +49,22 @@ const fail = (message: string | undefined, fallback = "That didn't go through. T
   ok: false,
   error: KNOWN.find((k) => message?.includes(k)) ?? fallback,
 });
-const refresh = () => revalidatePath("/", "layout");
+// Re-render the page being looked at (calendar and open plan). Unlike revalidatePath, this keeps the
+// other pages the browser already fetched, so it doesn't re-download them all after every tap.
+const refresh = () => refreshRoute();
+
+/**
+ * For a change that shows only inside the open plan (not on the calendar): send back just that plan,
+ * instead of rebuilding the whole page.
+ */
+async function planOnly(supabase: SupabaseClient, planId: number, me: string): Promise<PlanResult> {
+  const plan = await getPlanDetail(supabase, planId, me);
+  if (!plan) {
+    refresh();
+    return { ok: true };
+  }
+  return { ok: true, plan };
+}
 
 export type PlanDetailsInput = { title: string; date: string; time: string; location: string };
 export type PlanAudienceInput = { visibility: Visibility; groupIds: number[]; friendIds: string[] };
@@ -120,24 +138,22 @@ export async function updatePlan(planId: number, details: PlanDetailsInput, audi
 }
 
 export async function inviteToPlan(planId: number, groupIds: number[], friendIds: string[]): Promise<PlanResult> {
-  const { supabase } = await requireUser();
+  const { supabase, user } = await requireUser();
   const { error } = await supabase.rpc("invite_to_plan", {
     p_plan_id: planId,
     p_group_ids: groupIds,
     p_friend_ids: friendIds,
   });
   if (error) return fail(error.message);
-  refresh();
-  return { ok: true };
+  return planOnly(supabase, planId, user.id);
 }
 
 /** Invite someone found by phone: a friend now, anyone else once they accept my friend request */
 export async function inviteNewFriend(planId: number, userId: string): Promise<PlanResult> {
-  const { supabase } = await requireUser();
+  const { supabase, user } = await requireUser();
   const { error } = await supabase.rpc("invite_new_friend", { p_plan_id: planId, p_user: userId });
   if (error) return fail(error.message);
-  refresh();
-  return { ok: true };
+  return planOnly(supabase, planId, user.id);
 }
 
 /** Accept or decline an invite */
@@ -155,16 +171,16 @@ export async function answerInvite(planId: number, accept: boolean): Promise<Pla
 }
 
 /** The host approves or declines a join request */
-export async function answerRequest(participationId: number, approve: boolean): Promise<PlanResult> {
-  const { supabase } = await requireUser();
+export async function answerRequest(planId: number, participationId: number, approve: boolean): Promise<PlanResult> {
+  const { supabase, user } = await requireUser();
   const { error, count } = await supabase
     .from("plan_participants")
     .update({ status: approve ? "confirmed" : "rejected" }, { count: "exact" })
     .eq("participation_id", participationId)
+    .eq("plan_id", planId)
     .eq("status", "requested");
   if (error || count === 0) return fail(error?.message, "That request isn't waiting anymore");
-  refresh();
-  return { ok: true };
+  return planOnly(supabase, planId, user.id);
 }
 
 /** Ask to join, with an optional short message to the host */
@@ -253,7 +269,7 @@ export async function paintAvailability(
   if (date < todayIL()) return { ok: false, error: "Pick today or a later date" };
   if (!TIME.test(start) || !TIME.test(end) || start === "24:00") return { ok: false, error: "Pick a start and end time" };
   if (end <= start) return { ok: false, error: "The end time should be after the start" };
-  const { supabase } = await requireUser();
+  const { supabase, user } = await requireUser();
   const { error } = await supabase.rpc("paint_availability", {
     p_plan_id: planId,
     p_date: date,
@@ -262,8 +278,7 @@ export async function paintAvailability(
     p_free: free,
   });
   if (error) return fail(error.message);
-  refresh();
-  return { ok: true };
+  return planOnly(supabase, planId, user.id);
 }
 
 /** Mark my free time from my calendar on these days (DECISIONS: pre-filled from free slots) */
@@ -286,8 +301,7 @@ export async function fillFromCalendar(planId: number, dates: string[]): Promise
     });
     if (error) return fail(error.message);
   }
-  refresh();
-  return { ok: true };
+  return planOnly(supabase, planId, user.id);
 }
 
 /** The host picks the date and the exact start time (DECISIONS: marking closes, everyone hears) */
@@ -304,6 +318,12 @@ export async function pickTime(planId: number, date: string, time: string): Prom
   return { ok: true };
 }
 
+/** The open plan as it is now (after someone else changed something that shows only in the plan) */
+export async function loadPlan(planId: number): Promise<PlanResult> {
+  const { supabase, user } = await requireUser();
+  return planOnly(supabase, planId, user.id);
+}
+
 // --------------------------------------------------------------- Location
 
 export async function suggestPlace(planId: number, place: string): Promise<PlanResult> {
@@ -315,31 +335,29 @@ export async function suggestPlace(planId: number, place: string): Promise<PlanR
     .from("plan_location_suggestions")
     .insert({ plan_id: planId, suggested_by: user.id, location: text });
   if (error) return fail(error.code === "23505" ? "Someone already suggested that place" : error.message);
-  refresh();
-  return { ok: true };
+  return planOnly(supabase, planId, user.id);
 }
 
-export async function removeSuggestion(suggestionId: number): Promise<PlanResult> {
-  const { supabase } = await requireUser();
+export async function removeSuggestion(planId: number, suggestionId: number): Promise<PlanResult> {
+  const { supabase, user } = await requireUser();
   const { error, count } = await supabase
     .from("plan_location_suggestions")
     .delete({ count: "exact" })
-    .eq("suggestion_id", suggestionId);
+    .eq("suggestion_id", suggestionId)
+    .eq("plan_id", planId);
   if (error || count === 0) return fail(error?.message, "That suggestion can't be removed");
-  refresh();
-  return { ok: true };
+  return planOnly(supabase, planId, user.id);
 }
 
 /** The host lets everyone in the plan vote on the suggestions */
 export async function openPoll(planId: number): Promise<PlanResult> {
-  const { supabase } = await requireUser();
+  const { supabase, user } = await requireUser();
   const { error, count } = await supabase
     .from("plans")
     .update({ location_poll_opened_at: new Date().toISOString() }, { count: "exact" })
     .eq("plan_id", planId);
   if (error || count === 0) return fail(error?.message, "Only the host can send a poll");
-  refresh();
-  return { ok: true };
+  return planOnly(supabase, planId, user.id);
 }
 
 /** Vote for a place (replaces my earlier vote in this poll) */

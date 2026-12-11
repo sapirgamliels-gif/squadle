@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { refresh as refreshRoute } from "next/cache";
 import { requireUser } from "@/lib/auth";
 import { normalizePhone } from "@/lib/phone";
 
@@ -44,6 +44,6 @@ export async function updateProfile(_prev: ProfileState, formData: FormData): Pr
       values,
     };
 
-  revalidatePath("/", "layout");
+  refreshRoute();
   return { notice: "Saved!" };
 }

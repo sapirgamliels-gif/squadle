@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { refresh as refreshRoute } from "next/cache";
 import { requireUser } from "@/lib/auth";
 import { normalizePhone } from "@/lib/phone";
 
@@ -18,7 +18,7 @@ export type SearchResult =
       friendship_id: number | null;
     };
 
-const refresh = () => revalidatePath("/", "layout");
+const refresh = () => refreshRoute();
 
 /** Find someone by their full phone number (SPEC 2.2, DECISIONS: friends are searched by phone) */
 export async function searchByPhone(input: string): Promise<SearchResult> {
