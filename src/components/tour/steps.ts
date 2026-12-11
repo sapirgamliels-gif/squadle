@@ -9,6 +9,8 @@ export type TourStep = {
   path?: "/homepage" | "/profile";
   /** The demo plan "Friday drinks" is open for this step */
   sheet?: boolean;
+  /** The header menu is open for this step */
+  menu?: boolean;
   /** Where the card prefers to go (default: under the element) */
   placement?: "above";
   /** The opening and closing cards have their own buttons */
@@ -77,8 +79,14 @@ export const MAIN_TOUR: TourStep[] = [
     text: "Or share the link on WhatsApp.",
   },
   { id: "memories", target: at("memories"), path: "/homepage", title: "Memories", text: "Albums from your past plans live here." },
-  { id: "bell", target: at("bell"), path: "/homepage", title: "Notifications", text: "Requests and updates land here." },
-  { id: "avatar", target: at("avatar"), path: "/homepage", title: "Your profile", text: "Next: build your squad." },
+  {
+    id: "menu",
+    target: at("menu"),
+    path: "/homepage",
+    menu: true,
+    title: "Your menu",
+    text: "Your profile, notifications and more live here.",
+  },
   {
     id: "friend-phone",
     target: at("friend-phone"),

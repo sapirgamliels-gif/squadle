@@ -278,8 +278,89 @@ button[aria-busy="true"] {
 
 /* Product tour: an element scrolled to for a step stays clear of the sticky header (on the page) */
 [data-tour] {
-  scroll-margin-top: 104px;
+  scroll-margin-top: 88px;
 }
 [role="dialog"] [data-tour] {
   scroll-margin-top: 16px;
+}
+
+/* The header menu drops in */
+@keyframes sq-menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Splash (src/components/splash.tsx), about 1.5s, once per session: four friend-colored dots fly in
+   from the corners and shrink into the middle, the logo pops out of that point, the tagline fades in,
+   then it all fades into the app. CSS alone ends it, so it never stays up waiting for scripts. */
+.sq-splash {
+  animation: sq-splash-out 0.3s ease-in 1.2s forwards;
+}
+html[data-splash="seen"] .sq-splash {
+  display: none;
+}
+.sq-splash--skip {
+  animation: sq-splash-out 0.2s ease-in forwards;
+}
+.sq-splash-dot {
+  animation: sq-splash-dot 0.6s cubic-bezier(0.5, 0, 0.3, 1) forwards;
+  transform: translate(var(--from-x), var(--from-y));
+}
+.sq-splash-logo {
+  opacity: 0;
+  transform: scale(0);
+  animation: sq-splash-pop 0.38s cubic-bezier(0.3, 1.6, 0.6, 1) 0.55s forwards;
+}
+.sq-splash-tagline {
+  opacity: 0;
+  animation: sq-splash-fade 0.3s ease-out 0.85s forwards;
+}
+@keyframes sq-splash-dot {
+  0% {
+    transform: translate(var(--from-x), var(--from-y)) scale(1);
+  }
+  72% {
+    transform: translate(0, 0) scale(1);
+  }
+  100% {
+    transform: translate(0, 0) scale(0);
+  }
+}
+@keyframes sq-splash-pop {
+  from {
+    opacity: 1;
+    transform: scale(0);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+@keyframes sq-splash-fade {
+  to {
+    opacity: 1;
+  }
+}
+@keyframes sq-splash-out {
+  to {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sq-splash-dot {
+    display: none;
+  }
+  .sq-splash-logo,
+  .sq-splash-tagline {
+    transform: none;
+    animation: sq-splash-fade 0.4s ease-out forwards;
+  }
 }

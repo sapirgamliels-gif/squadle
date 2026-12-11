@@ -17,6 +17,8 @@ type TourContext = {
   demo: DemoData | null;
   /** The demo plan's sheet is open (the tour opens and closes it) */
   demoPlanOpen: boolean;
+  /** The header menu is open (the tour's menu step shows what's in it) */
+  demoMenuOpen: boolean;
   /** Start the main tour from the beginning (Replay tour, Take the tour) */
   startMain: () => void;
   /** Signed up through a plan link (null: no, or nothing left to show) */
@@ -34,6 +36,7 @@ type TourContext = {
 const Ctx = createContext<TourContext>({
   demo: null,
   demoPlanOpen: false,
+  demoMenuOpen: false,
   startMain: () => {},
   linkInvite: null,
   offerMainTour: false,
@@ -161,6 +164,7 @@ export function TourProvider({
   const value: TourContext = {
     demo,
     demoPlanOpen: !!demo && !!step?.sheet,
+    demoMenuOpen: !!demo && !!step?.menu,
     startMain,
     linkInvite: planDone ? null : linkInvite,
     offerMainTour: !tour && !mainDone && planDone && offerOpen && !offerClosed,

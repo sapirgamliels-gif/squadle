@@ -14,8 +14,16 @@ import { createClient } from "@/lib/supabase/client";
 import type { NotificationItem } from "@/lib/notifications";
 import { useDemo } from "@/components/tour/tour-provider";
 
-/** The bell in the header and the notifications panel it opens over the current page (DECISIONS) */
-export function NotificationBell(props: { items: NotificationItem[]; unread: number; me: string }) {
+/**
+ * Notifications (DECISIONS): live updates, the toast, and the panel over the current page.
+ * The header menu shows the unread count and opens the panel with openPanel().
+ */
+export function Notifications(props: {
+  items: NotificationItem[];
+  unread: number;
+  me: string;
+  children: (api: { unread: number; openPanel: () => void }) => React.ReactNode;
+}) {
   const { me } = props;
   const router = useRouter();
   // The product tour's demo squad: its notification instead of mine (display only, DECISIONS)
@@ -74,31 +82,17 @@ export function NotificationBell(props: { items: NotificationItem[]; unread: num
   }, [toast]);
 
   const close = useCallback(() => setOpen(false), []);
+  const openPanel = () => {
+    // Opening the panel marks my real notifications as read: never during the demo
+    if (demo) return;
+    setNewIds(new Set(items.filter((i) => !i.read).map((i) => i.notification_id)));
+    setOpen(true);
+    if (unread > 0) markAllRead().then(() => router.refresh());
+  };
 
   return (
     <>
-      <button
-        type="button"
-        data-tour="bell"
-        onClick={() => {
-          // Opening the panel marks my real notifications as read: never during the demo
-          if (demo) return;
-          setNewIds(new Set(items.filter((i) => !i.read).map((i) => i.notification_id)));
-          setOpen(true);
-          if (unread > 0) markAllRead().then(() => router.refresh());
-        }}
-        aria-label={unread ? `Notifications, ${unread} new` : "Notifications"}
-        className="relative flex size-9 shrink-0 items-center justify-center rounded-full text-white md:size-10 hover:bg-white/10"
-      >
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0" />
-        </svg>
-        {unread > 0 && (
-          <span className="absolute -right-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-pink px-1 text-[12px] font-bold text-white ring-2 ring-[#1F2A4D]">
-            {unread > 99 ? "99+" : unread}
-          </span>
-        )}
-      </button>
+      {props.children({ unread, openPanel })}
 
       {toast && !open && !demo && <Toast n={toast} onClose={() => setToast(null)} />}
 
@@ -177,7 +171,7 @@ function Toast({ n, onClose }: { n: NotificationItem; onClose: () => void }) {
   return (
     <div
       role="status"
-      className="fixed top-[calc(env(safe-area-inset-top)+84px)] left-1/2 z-50 flex w-[min(92vw,420px)] -translate-x-1/2 items-center gap-2 rounded-2xl bg-white p-3 text-navy shadow-[0_8px_30px_rgba(31,42,77,0.25)] motion-safe:animate-[sq-toast_0.25s_ease-out]"
+      className="fixed top-[calc(env(safe-area-inset-top)+72px)] left-1/2 z-50 flex w-[min(92vw,420px)] -translate-x-1/2 items-center gap-2 rounded-2xl bg-white p-3 text-navy shadow-[0_8px_30px_rgba(31,42,77,0.25)] motion-safe:animate-[sq-toast_0.25s_ease-out]"
     >
       {href ? (
         <Link href={href} scroll={false} onClick={onClose} className="min-w-0 flex-1">

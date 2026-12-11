@@ -52,7 +52,7 @@ export default async function HistoryPage() {
 
   return (
     <div>
-      <PageHeader title="Memories" subtitle="Plans you went to, with their albums" />
+      <PageHeader title="Memories" />
       {plans.length === 0 ? (
         <p className="sq-card text-muted">
           Nothing here yet. After a plan you went to, it shows up here with its album.{" "}

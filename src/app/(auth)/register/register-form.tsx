@@ -59,7 +59,6 @@ export function RegisterForm({ next = "/homepage", invite }: { next?: string; in
           required
           className="sq-field"
         />
-        <span className="sq-muted mt-1 block">Friends find you by this number</span>
       </label>
       <label className="block">
         <span className="sq-label">Password</span>

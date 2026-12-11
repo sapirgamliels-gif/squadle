@@ -21,7 +21,7 @@ export default async function ProfilePage() {
 
   return (
     <div className="space-y-8">
-      <PageHeader title="Profile" subtitle={`In the squad since ${formatDate(profile.created_at)}`} />
+      <PageHeader title="Profile" aside={`In the squad since ${formatDate(profile.created_at)}`} />
 
       <section className="sq-card">
         <ProfileForm profile={profile} />

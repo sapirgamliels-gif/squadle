@@ -19,8 +19,7 @@ export default async function RegisterPage({ searchParams }: PageProps<"/registe
       <h1 className="sq-section">Join the squad</h1>
       {inviter && (
         <p className="rounded-2xl bg-lavender px-4 py-3">
-          Sign up with the phone number {inviter.first_name} invited, and you&apos;ll get {inviter.first_name}&apos;s friend
-          request right away.
+          Use the number {inviter.first_name} invited
         </p>
       )}
       <RegisterForm next={next} invite={inviter ? invite : undefined} />

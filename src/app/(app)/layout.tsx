@@ -1,9 +1,8 @@
 import Link from "next/link";
-import { Avatar } from "@/components/avatar";
 import { HeaderLogo } from "@/components/logo";
 import { requireUser } from "@/lib/auth";
 import { getNotifications } from "@/lib/notifications";
-import { NotificationBell } from "@/components/notification-bell";
+import { HeaderMenu } from "@/components/header-menu";
 import { TourProvider } from "@/components/tour/tour-provider";
 import { getLinkInvite } from "@/lib/link-invite";
 
@@ -33,12 +32,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
           <Link href="/homepage" aria-label="Squadle: go to your calendar" className="min-w-0">
             <HeaderLogo />
           </Link>
-          <div className="flex shrink-0 items-center gap-1 md:gap-2">
-            <NotificationBell items={items} unread={unread} me={user.id} />
-            <Link href="/profile" aria-label="Your profile" data-tour="avatar" className="shrink-0 rounded-full ring-2 ring-white">
-              <Avatar user={profile} size={40} />
-            </Link>
-          </div>
+          <HeaderMenu me={me} items={items} unread={unread} />
         </div>
       </header>
       <main className="mx-auto w-full max-w-md px-5 pb-16 pt-6 md:max-w-3xl">{children}</main>
