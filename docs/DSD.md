@@ -41,7 +41,7 @@ erDiagram
     FRIENDSHIPS ||--o{ PENDING_PLAN_INVITES : "waits on"
     PLANS ||--o{ PENDING_PLAN_INVITES : "invite waiting"
     USERS ||--o{ INVITATIONS : "invites (by phone)"
-    USERS |o--o{ INVITATIONS : "joined through"
+    USERS |o--o| INVITATIONS : "joined through"
     INVITATIONS ||--o{ INVITATION_PLANS : "also invites to"
     PLANS ||--o{ INVITATION_PLANS : "invited through link"
     PLANS ||--o{ PLAN_PHOTOS : "album has"
@@ -267,7 +267,7 @@ Rules: one vote per person per plan (checked by a trigger: the plan comes from t
 | phone | text | NN, normalized like USERS.phone; `UQ (inviter_id, phone)` |
 | token | text | NN, UQ, random (in the link `/i/<token>`) |
 | created_at | timestamptz | NN; the link works for 30 days (expiry is computed) |
-| used_by | uuid | FK → USERS; who joined through it |
+| used_by | uuid | FK → USERS, UQ; who joined through it (a person joins through at most one link) |
 | used_at | timestamptz | CHECK: set together with used_by |
 
 Rules: made only through `create_invitation()` for a phone number that isn't registered; reused for the same person, renewed when expired. On sign-up through the link with the same phone number, the inviter's friend request goes out automatically, with the invitation's plans waiting on it (PENDING_PLAN_INVITES). Only the inviter sees their invitations; a guest sees only the inviter's first name and photo and the plan titles.
@@ -311,7 +311,7 @@ Rule: only the plan's host, for their own invitation.
 | 25 | USERS suggests PLAN_LOCATION_SUGGESTIONS | USERS (0,N) | PLAN_LOCATION_SUGGESTIONS (1,1) | |
 | 26 | USERS vote for PLAN_LOCATION_SUGGESTIONS (via PLAN_LOCATION_VOTES) | USERS (0,N) | PLAN_LOCATION_SUGGESTIONS (0,N) | at most one vote per person per plan |
 | 27 | USERS invites INVITATIONS | USERS (0,N) | INVITATIONS (1,1) | |
-| 28 | USERS joined through INVITATIONS | USERS (0,N) | INVITATIONS (0,1) | used_by is set once |
+| 28 | USERS joined through INVITATIONS | USERS (0,1) | INVITATIONS (0,1) | used_by is set once, and is unique |
 | 29 | INVITATIONS invite to PLANS (via INVITATION_PLANS) | INVITATIONS (0,N) | PLANS (0,N) | |
 
 ## Computed in queries, not stored

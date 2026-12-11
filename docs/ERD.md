@@ -10,9 +10,10 @@ the migrations in `supabase/migrations/` and `docs/schema.json`, which is genera
 - **Entity set**: rectangle. **Relationship**: diamond. **Attribute**: ellipse joined by a line. A relationship's
   attributes hang off its diamond.
 - **Primary key**: underlined, marked <u>key</u> below. Keys are codes or ids, never names.
-- **(min,max)**: written next to each entity on each relationship line. It means "how many times **one** entity of
-  this set takes part in this relationship". For example, USER (0,N) – hosts – (1,1) PLAN reads: each user hosts 0 to N
-  plans, and each plan is hosted exactly once (it has exactly 1 host).
+- **(min,max)**: written next to each entity on each relationship line, as taught in the course: the (min,max) next to
+  entity X says how many X instances relate to **one** instance of the entity on the other side. For example,
+  USER (1,1) – hosts – (0,N) PLAN reads: each plan has exactly 1 host, so (1,1) is next to USER; each user hosts 0..N
+  plans, so (0,N) is next to PLAN.
 - **Derived attribute**: dashed ellipse, marked *(derived)*. It is computed from stored data and never stored.
 - **Composite attribute**: an ellipse that branches into sub-ellipses, marked `name { part, part }`.
 - **Detail entity**: the associative entity that replaces an M:N relationship (rule 5). It is a regular rectangle,
@@ -130,9 +131,9 @@ PLAN. Each one is a thing in itself: the same person can add many of them to the
 
 | Detail entity | Replaces the M:N | Key (keys of both entities) | Relationship attributes it holds | Source |
 |---|---|---|---|---|
-| FRIENDSHIP | USER – befriends – USER (recursive) | <u>requester_id</u> + <u>addressee_id</u> (both USER keys, in their two roles) | status (pending / accepted / declined), created_at, responded_at | `friendships` (its pair is unique: `friendships_pair_uq`). The DSD also has the surrogate code `friendship_id` (see question 1) |
+| FRIENDSHIP | USER – befriends – USER (recursive) | <u>requester_id</u> + <u>addressee_id</u> (both USER keys, in their two roles) | status (pending / accepted / declined), created_at, responded_at | `friendships` (its pair is unique: `friendships_pair_uq`). The DSD also has the surrogate code `friendship_id` (decision 1) |
 | MEMBERSHIP | FRIEND_GROUP – contains – USER | <u>group_id</u> + <u>user_id</u> | added_at | `friend_group_members` (`member_id` is the user) |
-| PARTICIPATION | USER – takes part in – PLAN | <u>plan_id</u> + <u>user_id</u> | status (invited / requested / confirmed / declined / rejected / left), join_message, created_at, responded_at | `plan_participants` (unique `(plan_id, user_id)`). The DSD also has `participation_id` (see question 1) |
+| PARTICIPATION | USER – takes part in – PLAN | <u>plan_id</u> + <u>user_id</u> | status (invited / requested / confirmed / declined / rejected / left), join_message, created_at, responded_at | `plan_participants` (unique `(plan_id, user_id)`). The DSD also has `participation_id` (decision 1) |
 | VOTE | USER – votes for – LOCATION_SUGGESTION | <u>suggestion_id</u> + <u>user_id</u> | voted_at | `plan_location_votes` |
 | SLOT_FRIEND_SHARE | FREE_SLOT – is shown to – USER | <u>slot_id</u> + <u>user_id</u> | — | `free_slot_visible_friends` |
 | SLOT_SQUAD_SHARE | FREE_SLOT – is shown to – FRIEND_GROUP | <u>slot_id</u> + <u>group_id</u> | — | `free_slot_visible_groups` |
@@ -143,77 +144,72 @@ PLAN. Each one is a thing in itself: the same person can add many of them to the
 
 ## 3. Relationships
 
-(min,max) is written next to each entity. Every detail entity takes part exactly once in each of its two
-relationships, so it is always (1,1).
+(min,max) next to entity X = how many X instances relate to one instance of the other side. Each detail entity
+instance belongs to exactly one instance of each of its two entities, so (1,1) is always next to the regular entity,
+and (0,N) next to the detail entity. Each "Reads" sentence says which number sits next to which entity.
 
 | # | Relationship (verb) | Side A (min,max) | Side B (min,max) | Reads | Source |
 |---|---|---|---|---|---|
-| R1 | hosts | USER (0,N) | PLAN (1,1) | Each user hosts 0..N plans; each plan has exactly 1 host | `plans.host_id` |
-| R2 | marks | USER (0,N) | FREE_SLOT (1,1) | Each user marks 0..N free slots; each slot belongs to exactly 1 user | `free_slots.owner_id` |
-| R3 | owns | USER (0,N) | FRIEND_GROUP (1,1) | Each user owns 0..N squads; each squad has exactly 1 owner | `friend_groups.owner_id` |
-| R4 | sends | USER (0,N) | FRIENDSHIP (1,1) | Each user sends 0..N friend requests; each request is sent by exactly 1 user | `friendships.requester_id` |
-| R5 | receives | USER (0,N) | FRIENDSHIP (1,1) | Each user receives 0..N friend requests; each is received by exactly 1 user | `friendships.addressee_id` |
-| R6 | contains | FRIEND_GROUP (0,N) | MEMBERSHIP (1,1) | Each squad contains 0..N memberships; each membership is in exactly 1 squad | `friend_group_members.group_id` |
-| R7 | lists | MEMBERSHIP (1,1) | USER (0,N) | Each membership lists exactly 1 user; each user is listed in 0..N squads | `friend_group_members.member_id` |
-| R8 | shares slot | FREE_SLOT (0,N) | SLOT_FRIEND_SHARE (1,1) | Each slot is shared with 0..N chosen friends | `free_slot_visible_friends.slot_id` |
-| R9 | sees slot | USER (0,N) | SLOT_FRIEND_SHARE (1,1) | Each user is chosen for 0..N slots | `free_slot_visible_friends.user_id` |
-| R10 | shares slot with squad | FREE_SLOT (0,N) | SLOT_SQUAD_SHARE (1,1) | Each slot is shared with 0..N chosen squads | `free_slot_visible_groups.slot_id` |
-| R11 | sees slot as squad | FRIEND_GROUP (0,N) | SLOT_SQUAD_SHARE (1,1) | Each squad is chosen for 0..N slots | `free_slot_visible_groups.group_id` |
-| R12 | shares plan | PLAN (0,N) | PLAN_FRIEND_SHARE (1,1) | Each plan is shared with 0..N chosen friends | `plan_visible_friends.plan_id` |
-| R13 | sees plan | USER (0,N) | PLAN_FRIEND_SHARE (1,1) | Each user is chosen for 0..N plans | `plan_visible_friends.user_id` |
-| R14 | shares plan with squad | PLAN (0,N) | PLAN_SQUAD_SHARE (1,1) | Each plan is shared with 0..N chosen squads | `plan_visible_groups.plan_id` |
-| R15 | sees plan as squad | FRIEND_GROUP (0,N) | PLAN_SQUAD_SHARE (1,1) | Each squad is chosen for 0..N plans | `plan_visible_groups.group_id` |
-| R16 | includes | PLAN (0,N) | PARTICIPATION (1,1) | Each plan includes 0..N participations (the host isn't one: R1 says who hosts); each participation is in exactly 1 plan | `plan_participants.plan_id` |
-| R17 | joins | USER (0,N) | PARTICIPATION (1,1) | Each user has 0..N participations; each participation is of exactly 1 user | `plan_participants.user_id` |
-| R18 | offers | USER (0,N) | AVAILABILITY (1,1) | Each user offers 0..N free windows; each window is of exactly 1 user | `plan_availability.user_id` |
-| R19 | collects | PLAN (0,N) | AVAILABILITY (1,1) | Each plan collects 0..N windows; each window is for exactly 1 plan | `plan_availability.plan_id` |
-| R20 | suggests | USER (0,N) | LOCATION_SUGGESTION (1,1) | Each user suggests 0..N places; each place is suggested by exactly 1 user | `plan_location_suggestions.suggested_by` |
-| R21 | receives place | PLAN (0,N) | LOCATION_SUGGESTION (1,1) | Each plan receives 0..N places; each place is for exactly 1 plan | `plan_location_suggestions.plan_id` |
-| R22 | gets | LOCATION_SUGGESTION (0,N) | VOTE (1,1) | Each place gets 0..N votes; each vote is for exactly 1 place | `plan_location_votes.suggestion_id` |
-| R23 | casts | USER (0,N) | VOTE (1,1) | Each user casts 0..N votes; each vote is by exactly 1 user | `plan_location_votes.user_id` |
-| R24 | uploads | USER (0,N) | PHOTO (1,1) | Each user uploads 0..N photos; each photo has exactly 1 uploader | `plan_photos.uploaded_by` |
-| R25 | holds photo | PLAN (0,N) | PHOTO (1,1) | Each plan holds 0..N photos; each photo is in exactly 1 plan | `plan_photos.plan_id` |
-| R26 | writes | USER (0,N) | NOTE (1,1) | Each user writes 0..N notes; each note has exactly 1 author | `plan_notes.author_id` |
-| R27 | holds note | PLAN (0,N) | NOTE (1,1) | Each plan holds 0..N notes; each note is in exactly 1 plan | `plan_notes.plan_id` |
-| R28 | invites | USER (0,N) | INVITATION (1,1) | Each user sends 0..N invitations; each invitation has exactly 1 inviter | `invitations.inviter_id` |
-| R29 | redeems — relationship attribute **used_at** | USER (0,1) | INVITATION (0,1) | Each user joined through 0..1 invitations; each invitation is used by 0..1 users | `invitations.used_by`, `invitations.used_at` |
-| R30 | names plan | LINK_PLAN_INVITE (1,1) | PLAN (0,N) | Each link invite names exactly 1 plan; each plan is in 0..N link invites | `invitation_plans.plan_id` |
-| R31 | carries | INVITATION (0,N) | LINK_PLAN_INVITE (1,1) | Each invitation carries 0..N plans | `invitation_plans.invitation_id` |
-| R32 | waits on | FRIENDSHIP (0,N) | PENDING_PLAN_INVITE (1,1) | Each friend request holds back 0..N plan invites until it's accepted | `pending_plan_invites.friendship_id` |
-| R33 | targets | PENDING_PLAN_INVITE (1,1) | PLAN (0,N) | Each waiting invite is to exactly 1 plan | `pending_plan_invites.plan_id` |
-| R34 | notifies | USER (0,N) | NOTIFICATION (1,1) | Each user gets 0..N notifications; each has exactly 1 recipient | `notifications.recipient_id` |
-| R35 | triggers | USER (0,N) | NOTIFICATION (0,1) | Each user triggers 0..N notifications; each has 0..1 actors | `notifications.actor_id` |
-| R36 | concerns request | FRIENDSHIP (0,N) | NOTIFICATION (0,1) | Each friend request is the subject of 0..N notifications; each notification is about 0..1 requests | `notifications.friendship_id` |
-| R37 | concerns plan | PLAN (0,N) | NOTIFICATION (0,1) | Each plan is the subject of 0..N notifications; each notification is about 0..1 plans | `notifications.plan_id` |
+| R1 | hosts | USER (1,1) | PLAN (0,N) | Each plan has exactly 1 host → (1,1) next to USER. Each user hosts 0..N plans → (0,N) next to PLAN. | `plans.host_id` |
+| R2 | marks | USER (1,1) | FREE_SLOT (0,N) | Each free slot belongs to exactly 1 user → (1,1) next to USER. Each user marks 0..N free slots → (0,N) next to FREE_SLOT. | `free_slots.owner_id` |
+| R3 | owns | USER (1,1) | FRIEND_GROUP (0,N) | Each squad has exactly 1 owner → (1,1) next to USER. Each user owns 0..N squads → (0,N) next to FRIEND_GROUP. | `friend_groups.owner_id` |
+| R4 | sends | USER (1,1) | FRIENDSHIP (0,N) | Each friend request has exactly 1 requester → (1,1) next to USER. Each user sends 0..N friend requests → (0,N) next to FRIENDSHIP. | `friendships.requester_id` |
+| R5 | receives | USER (1,1) | FRIENDSHIP (0,N) | Each friend request has exactly 1 addressee → (1,1) next to USER. Each user receives 0..N friend requests → (0,N) next to FRIENDSHIP. | `friendships.addressee_id` |
+| R6 | contains | FRIEND_GROUP (1,1) | MEMBERSHIP (0,N) | Each membership is in exactly 1 squad → (1,1) next to FRIEND_GROUP. Each squad contains 0..N memberships → (0,N) next to MEMBERSHIP. | `friend_group_members.group_id` |
+| R7 | lists | MEMBERSHIP (0,N) | USER (1,1) | Each user is listed in 0..N memberships → (0,N) next to MEMBERSHIP. Each membership lists exactly 1 user → (1,1) next to USER. | `friend_group_members.member_id` |
+| R8 | shares slot | FREE_SLOT (1,1) | SLOT_FRIEND_SHARE (0,N) | Each slot friend share is of exactly 1 free slot → (1,1) next to FREE_SLOT. Each free slot is shared with 0..N chosen friends → (0,N) next to SLOT_FRIEND_SHARE. | `free_slot_visible_friends.slot_id` |
+| R9 | sees slot | USER (1,1) | SLOT_FRIEND_SHARE (0,N) | Each slot friend share names exactly 1 user → (1,1) next to USER. Each user is chosen for 0..N free slots → (0,N) next to SLOT_FRIEND_SHARE. | `free_slot_visible_friends.user_id` |
+| R10 | shares slot with squad | FREE_SLOT (1,1) | SLOT_SQUAD_SHARE (0,N) | Each slot squad share is of exactly 1 free slot → (1,1) next to FREE_SLOT. Each free slot is shared with 0..N chosen squads → (0,N) next to SLOT_SQUAD_SHARE. | `free_slot_visible_groups.slot_id` |
+| R11 | sees slot as squad | FRIEND_GROUP (1,1) | SLOT_SQUAD_SHARE (0,N) | Each slot squad share names exactly 1 squad → (1,1) next to FRIEND_GROUP. Each squad is chosen for 0..N free slots → (0,N) next to SLOT_SQUAD_SHARE. | `free_slot_visible_groups.group_id` |
+| R12 | shares plan | PLAN (1,1) | PLAN_FRIEND_SHARE (0,N) | Each plan friend share is of exactly 1 plan → (1,1) next to PLAN. Each plan is shared with 0..N chosen friends → (0,N) next to PLAN_FRIEND_SHARE. | `plan_visible_friends.plan_id` |
+| R13 | sees plan | USER (1,1) | PLAN_FRIEND_SHARE (0,N) | Each plan friend share names exactly 1 user → (1,1) next to USER. Each user is chosen for 0..N plans → (0,N) next to PLAN_FRIEND_SHARE. | `plan_visible_friends.user_id` |
+| R14 | shares plan with squad | PLAN (1,1) | PLAN_SQUAD_SHARE (0,N) | Each plan squad share is of exactly 1 plan → (1,1) next to PLAN. Each plan is shared with 0..N chosen squads → (0,N) next to PLAN_SQUAD_SHARE. | `plan_visible_groups.plan_id` |
+| R15 | sees plan as squad | FRIEND_GROUP (1,1) | PLAN_SQUAD_SHARE (0,N) | Each plan squad share names exactly 1 squad → (1,1) next to FRIEND_GROUP. Each squad is chosen for 0..N plans → (0,N) next to PLAN_SQUAD_SHARE. | `plan_visible_groups.group_id` |
+| R16 | includes | PLAN (1,1) | PARTICIPATION (0,N) | Each participation is in exactly 1 plan → (1,1) next to PLAN. Each plan includes 0..N participations (the host isn't one of them: R1 records who hosts) → (0,N) next to PARTICIPATION. | `plan_participants.plan_id` |
+| R17 | joins | USER (1,1) | PARTICIPATION (0,N) | Each participation is of exactly 1 user → (1,1) next to USER. Each user has 0..N participations → (0,N) next to PARTICIPATION. | `plan_participants.user_id` |
+| R18 | offers | USER (1,1) | AVAILABILITY (0,N) | Each free window belongs to exactly 1 user → (1,1) next to USER. Each user offers 0..N free windows → (0,N) next to AVAILABILITY. | `plan_availability.user_id` |
+| R19 | collects | PLAN (1,1) | AVAILABILITY (0,N) | Each free window is for exactly 1 plan → (1,1) next to PLAN. Each plan collects 0..N free windows → (0,N) next to AVAILABILITY. | `plan_availability.plan_id` |
+| R20 | suggests | USER (1,1) | LOCATION_SUGGESTION (0,N) | Each place is suggested by exactly 1 user → (1,1) next to USER. Each user suggests 0..N places → (0,N) next to LOCATION_SUGGESTION. | `plan_location_suggestions.suggested_by` |
+| R21 | receives place | PLAN (1,1) | LOCATION_SUGGESTION (0,N) | Each place is suggested for exactly 1 plan → (1,1) next to PLAN. Each plan receives 0..N places → (0,N) next to LOCATION_SUGGESTION. | `plan_location_suggestions.plan_id` |
+| R22 | gets | LOCATION_SUGGESTION (1,1) | VOTE (0,N) | Each vote is for exactly 1 place → (1,1) next to LOCATION_SUGGESTION. Each place gets 0..N votes → (0,N) next to VOTE. | `plan_location_votes.suggestion_id` |
+| R23 | casts | USER (1,1) | VOTE (0,N) | Each vote is cast by exactly 1 user → (1,1) next to USER. Each user casts 0..N votes → (0,N) next to VOTE. | `plan_location_votes.user_id` |
+| R24 | uploads | USER (1,1) | PHOTO (0,N) | Each photo has exactly 1 uploader → (1,1) next to USER. Each user uploads 0..N photos → (0,N) next to PHOTO. | `plan_photos.uploaded_by` |
+| R25 | holds photo | PLAN (1,1) | PHOTO (0,N) | Each photo is in exactly 1 plan's album → (1,1) next to PLAN. Each plan holds 0..N photos → (0,N) next to PHOTO. | `plan_photos.plan_id` |
+| R26 | writes | USER (1,1) | NOTE (0,N) | Each note has exactly 1 author → (1,1) next to USER. Each user writes 0..N notes → (0,N) next to NOTE. | `plan_notes.author_id` |
+| R27 | holds note | PLAN (1,1) | NOTE (0,N) | Each note is in exactly 1 plan's album → (1,1) next to PLAN. Each plan holds 0..N notes → (0,N) next to NOTE. | `plan_notes.plan_id` |
+| R28 | invites | USER (1,1) | INVITATION (0,N) | Each invitation has exactly 1 inviter → (1,1) next to USER. Each user sends 0..N invitations → (0,N) next to INVITATION. | `invitations.inviter_id` |
+| R29 | redeems — relationship attribute **used_at** | USER (0,1) | INVITATION (0,1) | Each invitation is used by 0..1 users → (0,1) next to USER. Each user joined through 0..1 invitations → (0,1) next to INVITATION. | `invitations.used_by`, `invitations.used_at` |
+| R30 | names plan | LINK_PLAN_INVITE (0,N) | PLAN (1,1) | Each plan is named in 0..N link invites → (0,N) next to LINK_PLAN_INVITE. Each link invite names exactly 1 plan → (1,1) next to PLAN. | `invitation_plans.plan_id` |
+| R31 | carries | INVITATION (1,1) | LINK_PLAN_INVITE (0,N) | Each link invite belongs to exactly 1 invitation → (1,1) next to INVITATION. Each invitation carries 0..N link invites → (0,N) next to LINK_PLAN_INVITE. | `invitation_plans.invitation_id` |
+| R32 | waits on | FRIENDSHIP (1,1) | PENDING_PLAN_INVITE (0,N) | Each waiting invite waits on exactly 1 friend request → (1,1) next to FRIENDSHIP. Each friend request holds back 0..N plan invites until it's accepted → (0,N) next to PENDING_PLAN_INVITE. | `pending_plan_invites.friendship_id` |
+| R33 | targets | PENDING_PLAN_INVITE (0,N) | PLAN (1,1) | Each plan has 0..N invites waiting on friend requests → (0,N) next to PENDING_PLAN_INVITE. Each waiting invite is to exactly 1 plan → (1,1) next to PLAN. | `pending_plan_invites.plan_id` |
+| R34 | notifies | USER (1,1) | NOTIFICATION (0,N) | Each notification has exactly 1 recipient → (1,1) next to USER. Each user gets 0..N notifications → (0,N) next to NOTIFICATION. | `notifications.recipient_id` |
+| R35 | triggers | USER (0,1) | NOTIFICATION (0,N) | Each notification has 0..1 actors → (0,1) next to USER. Each user triggers 0..N notifications → (0,N) next to NOTIFICATION. | `notifications.actor_id` |
+| R36 | concerns request | FRIENDSHIP (0,1) | NOTIFICATION (0,N) | Each notification is about 0..1 friend requests → (0,1) next to FRIENDSHIP. Each friend request is the subject of 0..N notifications → (0,N) next to NOTIFICATION. | `notifications.friendship_id` |
+| R37 | concerns plan | PLAN (0,1) | NOTIFICATION (0,N) | Each notification is about 0..1 plans → (0,1) next to PLAN. Each plan is the subject of 0..N notifications → (0,N) next to NOTIFICATION. | `notifications.plan_id` |
 
-R29 note: the database allows one user to use several invitations, but the sign-up flow uses at most one, once
-(`private.accept_invitation`). So USER is (0,1). See question 4.
+R29 note: a person joins through at most one invitation, and an invitation is used by at most one person. Since
+migration 0015 the database enforces both: `invitations.used_by` is unique (`invitations_used_by_key`).
 
 ## 4. What the model leaves out on purpose
 
 - **Foreign keys** (`host_id`, `owner_id`, `plan_id` in child tables, and so on): each one is a relationship above,
   not an attribute (rule 4). Exception: in a detail entity, the keys of the two entities are its key (rule 5).
 - **Surrogate codes of detail entities** (`friendships.friendship_id`, `plan_participants.participation_id`): these are
-  implementation details in the DSD. In the ERD the detail entity is identified by the two keys (question 1).
+  implementation details in the DSD. In the ERD the detail entity is identified by the two keys (decision 1).
 - **`auth.users`**: Supabase's login accounts, outside the model. `users.user_id` equals their id.
 - **Storage bucket `plan-photos`**: the files themselves. PHOTO.file_url is the path to the file.
 
-## 5. Open questions (please check against the course material)
+## 5. Decisions (checked against the course material)
 
-1. **The keys of FRIENDSHIP and PARTICIPATION.** In the real database these two tables have a surrogate code
-   (`friendship_id`, `participation_id`), plus a unique constraint on the pair of users / on (plan, user).
-   Rule 5 says the key of a detail entity is made of the keys of both entities.
-   - **Recommended:** in the ERD, the key is the pair (as written above), and the surrogate code appears only in the
-     DSD as an implementation choice. Nothing changes in the database.
-   - Alternative: change the database to drop the surrogate codes. This is a bigger change, it touches the real
-     data, and `friendship_id` is used by notifications and pending invites. Not recommended.
-2. **The (min,max) convention.** I wrote the number next to the entity it describes: how many times one entity of
-   that set takes part. Some courses put the number on the other side ("look across"). Which one did your course teach?
-3. **Detail entities are drawn as regular rectangles**, joined by regular diamonds, as in rule 5. Some courses draw
-   them as weak entities (double rectangle, double diamonds) because their key comes from their owners. Which one is
-   right for your course?
-4. **R29 redeems**: (0,1) on USER by the system's behavior, even though the database doesn't enforce it. Or should it be
-   (0,N), exactly as the database allows?
+1. **Keys of FRIENDSHIP and PARTICIPATION**: in the ERD, the key is the combination of both entities' keys. The
+   surrogate codes (`friendship_id`, `participation_id`) appear only in the DSD. The database doesn't change.
+2. **(min,max) placement**: the course convention. The number next to entity X says how many X instances relate to
+   one instance of the other side (see Conventions).
+3. **Detail entities** are regular rectangles joined by regular diamonds. A double rectangle and double diamond are
+   used only for real weak entities, and this model has none.
+4. **R29 redeems** is (0,1) on both sides, and the database enforces it: migration
+   `20261212000015_invitation_used_once.sql` makes `invitations.used_by` unique.
 
 ## 6. Checklist — the 10 course rules
 
@@ -224,7 +220,7 @@ R29 note: the database allows one user to use several invitations, but the sign-
 | 3 | (min,max) next to each entity on each line; plain lines, no arrows / crow's feet / double lines for participation | Every relationship in section 3 has (min,max) on both sides. The 3D page draws plain lines only. |
 | 4 | No foreign keys | None of the 37 foreign-key columns is an attribute: each one is a relationship (section 4). |
 | 5 | Every M:N → two 1:M through a detail entity holding its attributes, keyed by both keys | All 10 M:N relationships in the database are decomposed (section 2), with status/dates/messages on the detail entities. No M:N diamond remains. |
-| 6 | Weak entity = double rectangle, identifying relationship = double diamond, key = owner key + partial key | The database has no weak entity: no table is identified by an owner's key plus a partial key. The shape appears only in the legend (unless question 3 makes the detail entities weak). |
+| 6 | Weak entity = double rectangle, identifying relationship = double diamond, key = owner key + partial key | The database has no weak entity: no table is identified by an owner's key plus a partial key. The shape appears only in the legend (decision 3: detail entities are regular rectangles). |
 | 7 | ISA = triangle, no cardinality, the subtype inherits the key | The database has no specialization (no ISA). The shape isn't drawn. |
 | 8 | Derived = dashed, not stored; composite branched; only attributes that matter | 8 derived attributes (friend_count, is_past, going_count, marked_count, best_time, poll_state, free_together, vote_count; all computed in queries or the app, none stored). Composite: full_name, when, location_poll, time_window ×2, tour_progress (with tour_offer inside). Every attribute is a real column the app uses. |
 | 9 | Entities are nouns, relationships are verbs | USER, PLAN, MEMBERSHIP, … / hosts, marks, owns, sends, joins, votes… |
