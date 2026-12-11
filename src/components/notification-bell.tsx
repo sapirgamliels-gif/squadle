@@ -12,10 +12,16 @@ import { answerInvite } from "@/app/(app)/homepage/plan-actions";
 import { fullName } from "@/lib/format";
 import { createClient } from "@/lib/supabase/client";
 import type { NotificationItem } from "@/lib/notifications";
+import { useDemo } from "@/components/tour/tour-provider";
 
 /** The bell in the header and the notifications panel it opens over the current page (DECISIONS) */
-export function NotificationBell({ items, unread, me }: { items: NotificationItem[]; unread: number; me: string }) {
+export function NotificationBell(props: { items: NotificationItem[]; unread: number; me: string }) {
+  const { me } = props;
   const router = useRouter();
+  // The product tour's demo squad: its notification instead of mine (display only, DECISIONS)
+  const demo = useDemo();
+  const items = demo ? demo.notifications : props.items;
+  const unread = demo ? demo.notifications.filter((n) => !n.read).length : props.unread;
   const [open, setOpen] = useState(false);
   // Which notifications were unread when the panel opened (they stay highlighted while it's open)
   const [newIds, setNewIds] = useState<Set<number>>(new Set());
@@ -73,7 +79,10 @@ export function NotificationBell({ items, unread, me }: { items: NotificationIte
     <>
       <button
         type="button"
+        data-tour="bell"
         onClick={() => {
+          // Opening the panel marks my real notifications as read: never during the demo
+          if (demo) return;
           setNewIds(new Set(items.filter((i) => !i.read).map((i) => i.notification_id)));
           setOpen(true);
           if (unread > 0) markAllRead().then(() => router.refresh());
@@ -91,7 +100,7 @@ export function NotificationBell({ items, unread, me }: { items: NotificationIte
         )}
       </button>
 
-      {toast && !open && <Toast n={toast} onClose={() => setToast(null)} />}
+      {toast && !open && !demo && <Toast n={toast} onClose={() => setToast(null)} />}
 
       {open && (
         <Overlay title="Notifications" onClose={close}>

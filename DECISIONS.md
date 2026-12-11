@@ -33,6 +33,7 @@ These decisions override SPEC.md wherever the two differ.
 ## Friends & Groups
 - Friend requests must be accepted before two users become friends.
 - Friend Groups are private lists owned by one user (e.g. "Close Friends", "Work Crew"). Group members don't see the group and don't know they are in it.
+- In the app, Friend Groups are called "squads" ("Your squads", "New squad"). This is wording only: the database keeps its names (friend_groups). Messages from the database rules that say "group" are shown with "squad".
 - A group is NOT a shared space: it has no chat, no album and no activities of its own.
 - Only confirmed friends can be added to a group.
 - Friends are searched by phone number.
@@ -127,6 +128,16 @@ Design the database as a relational model normalized to 3NF:
 - Every button that waits for the server shows it's working (a spinner, and it can't be pressed twice). Where it's safe, the result shows right away and the server confirms it (votes, marking free time, I'm in / Can't make it, leaving, asking to join, the host answering a request, suggesting or removing a place); if the server refuses, it goes back and the error shows.
 - One tap, one trip to the server. After an action the server re-renders only the page being looked at, not every page the browser already has. A change that shows only inside the open plan (marking free time, suggesting or removing a place, sending a poll, inviting, the host answering a request) sends back just that plan, not the whole calendar.
 - Live updates skip my own changes (they're already on screen). Someone else's change to the open plan fetches just that plan; the whole page re-renders only when the plan moved on the calendar (new date, time, place or status), or when someone else changed my own place in it (the host let me in).
+
+## Product tour
+- First-time users get a guided tour (coach marks): the screen dims in navy and one element at a time shows through a rounded cut-out, with a card next to it (title, text, progress dots, Back / Next / Skip tour). It's built into the app (no tour library), mobile-first.
+- The main tour starts by itself on the calendar the first time, goes through the calendar, the plan "Friday drinks" (Find a time, Where should we go?, Invite friends, Copy link), Memories, notifications and the profile avatar, then continues on the profile (add friends by phone, "New squad") and ends with "You're all set!".
+- Demo squad: while the main tour runs, the app shows a made-up squad instead of the person's data: 4 friends (Maya, Noam, Tal, Yoni), free time with green overlap days, the squad "Close Friends", the plans "Friday drinks" (no date yet, 2 of 4 marked, 2 places suggested) and "Beach day", and a notification. A "Demo squad" badge shows at the top.
+  - Display only: the demo data is built in the browser (src/lib/demo-data.ts). It's never sent to the server, never saved, and nobody else sees it. Nothing can be created, changed or deleted while it shows: taps on the page are blocked, and every action ignores the demo.
+  - When the tour ends or is skipped, at any step, the real data comes back at once, without a reload.
+- Someone who signed up through a plan link doesn't get the main tour. The calendar shows the plan they were invited to (their inviter's friend request comes first: accepting it opens the plan), and a short tour of that real plan runs on real data: Find a time, Where should we go?, Copy link (steps whose part isn't shown, e.g. the plan already has a date, are skipped). On a later visit, a small "Take the tour" card offers the main tour ("Not now" counts as skipped).
+- Progress is saved on the person's own row (main_tour_completed_at, plan_tour_completed_at), so it doesn't come back on another device. Skip counts as completed. Only the person can set or read them.
+- "Replay tour" on the profile (above Log out) runs the main tour again, on the demo squad.
 
 ## Later (not now)
 - At the end of the project: a cool animated page that shows the full ERD/DSD of the app.

@@ -1,5 +1,6 @@
 "use client";
 
+import { useDemo } from "@/components/tour/tour-provider";
 import { useState, useTransition } from "react";
 import { searchByPhone, sendFriendRequest, respondToRequest, type SearchResult } from "./friend-actions";
 import { InviteToSquadle } from "@/components/invite-to-squadle";
@@ -7,6 +8,7 @@ import { PersonRow } from "@/components/person-row";
 
 /** Find people by their full phone number and add them */
 export function FriendSearch() {
+  const demo = useDemo();
   const [phone, setPhone] = useState("");
   const [result, setResult] = useState<SearchResult | null>(null);
   const [searching, startSearch] = useTransition();
@@ -17,10 +19,11 @@ export function FriendSearch() {
         className="flex gap-2"
         onSubmit={(e) => {
           e.preventDefault();
+          if (demo) return; // the product tour shows the field, it doesn't search
           startSearch(async () => setResult(await searchByPhone(phone)));
         }}
       >
-        <label className="min-w-0 flex-1">
+        <label className="min-w-0 flex-1" data-tour="friend-phone">
           <span className="sr-only">Friend&apos;s phone number</span>
           <input
             type="tel"

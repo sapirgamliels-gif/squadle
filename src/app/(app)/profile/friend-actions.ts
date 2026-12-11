@@ -3,6 +3,7 @@
 import { refresh as refreshRoute } from "next/cache";
 import { requireUser } from "@/lib/auth";
 import { normalizePhone } from "@/lib/phone";
+import { squadWords } from "@/lib/format";
 
 export type ActionResult = { ok: true; message?: string } | { ok: false; error: string };
 
@@ -63,9 +64,9 @@ export async function removeFriendship(friendshipId: number): Promise<ActionResu
   return { ok: true };
 }
 
-/** Create or edit a private Friend Group: its name and exactly these members */
+/** Create or edit a private Friend Group (a "squad" in the app): its name and exactly these members */
 export async function saveGroup(groupId: number | null, name: string, memberIds: string[]): Promise<ActionResult> {
-  if (!name.trim()) return { ok: false, error: "Give the group a name" };
+  if (!name.trim()) return { ok: false, error: "Give the squad a name" };
   const { supabase } = await requireUser();
   const { error } = await supabase.rpc("save_friend_group", {
     p_group_id: groupId,
@@ -74,7 +75,7 @@ export async function saveGroup(groupId: number | null, name: string, memberIds:
   });
   if (error) {
     const known = ["You already have a group with this name", "Give the group a name (up to 60 characters)"];
-    return { ok: false, error: known.find((k) => error.message.includes(k)) ?? "That didn't save. Try again" };
+    return { ok: false, error: squadWords(known.find((k) => error.message.includes(k)) ?? "That didn't save. Try again") };
   }
   refresh();
   return { ok: true };

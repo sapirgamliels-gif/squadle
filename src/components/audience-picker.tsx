@@ -84,7 +84,7 @@ export function PeoplePicker({
     <div className="space-y-3 rounded-2xl bg-white p-3">
       {groups.length > 0 && (
         <div>
-          <p className="sq-muted mb-1.5 font-semibold">Groups</p>
+          <p className="sq-muted mb-1.5 font-semibold">Squads</p>
           <div className="flex flex-wrap gap-2">
             {groups.map((g) => {
               const on = groupIds.includes(g.group_id);

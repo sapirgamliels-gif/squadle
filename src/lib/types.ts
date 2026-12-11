@@ -9,6 +9,9 @@ export type UserProfile = {
   phone: string;
   avatar_url: string | null;
   created_at: string;
+  /** Product tour progress (DECISIONS "Product tour"): null until finished or skipped */
+  main_tour_completed_at: string | null;
+  plan_tour_completed_at: string | null;
 };
 
 /** Another person, as others see them (no email or phone) */

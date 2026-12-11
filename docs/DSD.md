@@ -66,6 +66,8 @@ erDiagram
 | phone | text | NN, UQ (stored normalized, e.g. `0501234567`) |
 | avatar_url | text | |
 | created_at | timestamptz | NN |
+| main_tour_completed_at | timestamptz | When the person finished or skipped the main product tour (null: not yet). Only they can set it; read only through my_profile() |
+| plan_tour_completed_at | timestamptz | The same, for the short plan tour (people who joined through a plan link) |
 
 ### 2. FRIENDSHIPS — a friend request and, once accepted, the friendship
 | Column | Type | Keys / rules |

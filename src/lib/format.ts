@@ -32,3 +32,9 @@ export function shortName(u: { first_name: string; last_name: string }) {
   const initial = u.last_name.trim().charAt(0).toUpperCase();
   return initial ? `${u.first_name.trim()} ${initial}.` : u.first_name.trim();
 }
+
+/**
+ * Friend Groups are called "squads" in the app (DECISIONS). Some messages come from the database
+ * rules, which still say "group": they're shown with the app's word.
+ */
+export const squadWords = (message: string) => message.replace(/\bgroups\b/g, "squads").replace(/\bgroup\b/g, "squad");

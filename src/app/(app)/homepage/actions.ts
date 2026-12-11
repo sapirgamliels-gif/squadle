@@ -4,6 +4,8 @@ import { refresh as refreshRoute } from "next/cache";
 import { requireUser } from "@/lib/auth";
 import type { Visibility } from "@/lib/types";
 
+import { squadWords } from "@/lib/format";
+
 export type ActionResult = { ok: true } | { ok: false; error: string };
 
 // Messages from the database rules that are already written for people
@@ -48,7 +50,7 @@ export async function saveFreeSlot(input: FreeSlotInput): Promise<ActionResult> 
     p_group_ids: input.groupIds,
     p_friend_ids: input.friendIds,
   });
-  if (error) return { ok: false, error: KNOWN.find((k) => error.message.includes(k)) ?? "That didn't save. Try again" };
+  if (error) return { ok: false, error: squadWords(KNOWN.find((k) => error.message.includes(k)) ?? "That didn't save. Try again") };
   refreshRoute();
   return { ok: true };
 }

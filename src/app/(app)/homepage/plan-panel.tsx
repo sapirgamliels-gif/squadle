@@ -42,7 +42,12 @@ export function PlanPanel({
   groups: GroupOption[];
   onClose: () => void;
 }) {
-  const [mode, setMode] = useState<Mode>("view");
+  // The product tour's demo plan (negative id): shown, never changed (DECISIONS "Product tour")
+  const isDemo = fromServer.plan_id < 0;
+  const [mode, setModeState] = useState<Mode>("view");
+  const setMode = (m: Mode) => {
+    if (!isDemo) setModeState(m);
+  };
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   // A change that shows only in this plan comes back as the plan itself (no full page refresh);
@@ -55,6 +60,7 @@ export function PlanPanel({
   const cancelled = plan.status === "cancelled";
 
   const run: Run = (action, after, optimistic) => {
+    if (isDemo) return;
     const done = busy.begin();
     lastOwnAction.at = Date.now();
     start(async () => {
@@ -102,7 +108,7 @@ export function PlanPanel({
 
   return (
     <Overlay title={title} onClose={onClose}>
-      {!cancelled && <PlanLive planId={plan.plan_id} me={plan.me} onPlanChanged={reloadPlan} />}
+      {!cancelled && !isDemo && <PlanLive planId={plan.plan_id} me={plan.me} onPlanChanged={reloadPlan} />}
       <div
         className={`space-y-5 ${cancelled ? "opacity-70" : ""}`}
         onClickCapture={busy.capture}
@@ -246,7 +252,7 @@ function MyActions({
     return (
       <div className="space-y-2">
         <div className="grid grid-cols-2 gap-2">
-          <button type="button" className="sq-btn sq-btn--primary" onClick={() => setMode("invite")}>
+          <button type="button" data-tour="invite-friends" className="sq-btn sq-btn--primary" onClick={() => setMode("invite")}>
             Invite friends
           </button>
           <button type="button" className="sq-btn sq-btn--secondary" onClick={() => setMode("edit")}>
@@ -433,7 +439,7 @@ function InviteMore({
   return (
     <div className="space-y-3">
       <p className="font-bold">Invite friends</p>
-      <p className="sq-muted">Inviting a group invites the people in it right now.</p>
+      <p className="sq-muted">Inviting a squad invites the people in it right now.</p>
       <PeoplePicker
         groups={groups}
         friends={available}
@@ -595,8 +601,10 @@ function ShareLink({ planId }: { planId: number }) {
   return (
     <button
       type="button"
+      data-tour="copy-link"
       className="sq-muted w-full py-1 font-semibold hover:underline"
       onClick={async () => {
+        if (planId < 0) return; // the tour's demo plan has no link
         await navigator.clipboard?.writeText(`${window.location.origin}/homepage?plan=${planId}`).catch(() => {});
         setCopied(true);
         setTimeout(() => setCopied(false), 2000);
