@@ -126,14 +126,9 @@ export function Calendar(props: CalendarProps) {
         </div>
       </div>
 
-      <div className="flex gap-2">
-        <button type="button" data-tour="make-plan" className="sq-btn sq-btn--primary flex-1" onClick={() => !demo && setPlanForm({})}>
-          Make a plan
-        </button>
-        <Link href="/history" data-tour="memories" className="sq-btn sq-btn--secondary !w-auto shrink-0 !px-5">
-          Memories
-        </Link>
-      </div>
+      <button type="button" data-tour="make-plan" className="sq-btn sq-btn--primary" onClick={() => !demo && setPlanForm({})}>
+        Make a plan
+      </button>
 
       {/* Heatmap filter */}
       <div className="space-y-2">
@@ -258,6 +253,17 @@ export function Calendar(props: CalendarProps) {
           </ul>
         </section>
       )}
+
+      {/* Below the calendar and the plans: the albums of past plans */}
+      <Link href="/history" data-tour="memories" className="sq-card flex items-center justify-between gap-3 !py-3">
+        <span className="flex items-center gap-3">
+          <span aria-hidden="true" className="flex size-10 items-center justify-center rounded-full bg-lavender text-[20px]">
+            📸
+          </span>
+          <span className="font-bold">Memories</span>
+        </span>
+        <span aria-hidden="true" className="text-xl">›</span>
+      </Link>
 
       {planForm && !demo && (
         <Overlay title="Make a plan" onClose={closeForm}>

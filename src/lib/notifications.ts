@@ -11,12 +11,25 @@ export type NotificationItem = {
   read: boolean;
   actor: Person | null;
   /** null when I can no longer see the plan (e.g. a cancelled plan I was only invited to) */
-  plan: { plan_id: number; title: string; status: PlanStatus; location: string | null } | null;
+  plan: NotificationPlan | null;
   plan_id: number | null;
   friendship: { friendship_id: number; status: FriendshipStatus } | null;
   /** My status in the plan right now, so an invite can be answered from the notification */
   my_plan_status: ParticipationStatus | null;
 };
+
+export type NotificationPlan = {
+  plan_id: number;
+  title: string;
+  status: PlanStatus;
+  location: string | null;
+  plan_date: string | null;
+  start_time: string | null;
+  /** The place was (or is being) chosen in a poll */
+  from_poll: boolean;
+};
+
+type PlanRow = Omit<NotificationPlan, "from_poll"> & { location_poll_opened_at: string | null };
 
 type Row = {
   notification_id: number;
@@ -25,13 +38,13 @@ type Row = {
   read_at: string | null;
   plan_id: number | null;
   actor: Person | null;
-  plan: { plan_id: number; title: string; status: PlanStatus; location: string | null } | null;
+  plan: PlanRow | null;
   friendship: { friendship_id: number; status: FriendshipStatus } | null;
 };
 
 const COLUMNS = `notification_id, type, created_at, read_at, plan_id,
   actor:users!notifications_actor_id_fkey(${PERSON}),
-  plan:plans(plan_id, title, status, location),
+  plan:plans(plan_id, title, status, location, plan_date, start_time, location_poll_opened_at),
   friendship:friendships(friendship_id, status)`;
 
 /** My latest notifications (in-app only, DECISIONS) and how many are unread */
@@ -63,7 +76,15 @@ async function toItems(supabase: SupabaseClient, me: string, rows: Row[]): Promi
     created_at: r.created_at,
     read: r.read_at !== null,
     actor: r.actor,
-    plan: r.plan,
+    plan: r.plan && {
+      plan_id: r.plan.plan_id,
+      title: r.plan.title,
+      status: r.plan.status,
+      location: r.plan.location,
+      plan_date: r.plan.plan_date,
+      start_time: r.plan.start_time,
+      from_poll: r.plan.location_poll_opened_at !== null,
+    },
     plan_id: r.plan_id,
     friendship: r.friendship,
     my_plan_status: r.plan_id ? (myStatus.get(r.plan_id) ?? null) : null,
