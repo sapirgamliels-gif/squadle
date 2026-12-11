@@ -555,6 +555,17 @@ set request.jwt.claim.sub = :n;
 update friendships set status = 'accepted' where addressee_id = :n;
 select status from plan_participants where plan_id = :picnic and user_id = :n;
 reset role;
+\echo '--- a person joins through at most one invitation link'
+insert into invitations (inviter_id, phone) values (:e, '0507770009');
+\echo 'EXPECT ERR the same person can''t be recorded as joining through a second link'
+update invitations set used_by = :n, used_at = now() where phone = '0507770009';
+\echo '--- unused invitations stay unlimited'
+insert into invitations (inviter_id, phone) values (:e, '0507770010'), (:e, '0507770011');
+do $$ begin
+  if (select count(*) from invitations where used_by is null and phone in ('0507770010', '0507770011')) <> 2 then
+    raise exception 'unused invitations (used_by null) must not clash with each other';
+  end if;
+end $$;
 
 \echo '=== FIXES: the album opens when the plan starts'
 set role authenticated;

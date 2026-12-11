@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "erd:check": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON supabase/erd-check.mts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",
