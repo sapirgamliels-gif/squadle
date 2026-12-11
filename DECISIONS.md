@@ -125,6 +125,8 @@ Design the database as a relational model normalized to 3NF:
 ## Speed
 - The app's server (Vercel functions) runs in the same region as the database (Supabase, Singapore: Vercel region `sin1`), so each database query is a short local hop instead of a trip across the world.
 - Every button that waits for the server shows it's working (a spinner, and it can't be pressed twice). Where it's safe, the result shows right away and the server confirms it (votes, marking free time, I'm in / Can't make it, leaving, asking to join, the host answering a request, suggesting or removing a place); if the server refuses, it goes back and the error shows.
+- One tap, one trip to the server. After an action the server re-renders only the page being looked at, not every page the browser already has. A change that shows only inside the open plan (marking free time, suggesting or removing a place, sending a poll, inviting, the host answering a request) sends back just that plan, not the whole calendar.
+- Live updates skip my own changes (they're already on screen). Someone else's change to the open plan fetches just that plan; the whole page re-renders only when the plan moved on the calendar (new date, time, place or status), or when someone else changed my own place in it (the host let me in).
 
 ## Later (not now)
 - At the end of the project: a cool animated page that shows the full ERD/DSD of the app.

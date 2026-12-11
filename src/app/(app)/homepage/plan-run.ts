@@ -12,3 +12,6 @@ export const without = (list: Person[], id: string) => list.filter((p) => p.user
 /** Me, as a person in this plan */
 export const meIn = (p: PlanDetail): Person | undefined =>
   [p.host, ...p.confirmed, ...p.invited].find((x) => x.user_id === p.me);
+
+/** When I last finished a change to a plan, so its live echo can be told apart from others' changes */
+export const lastOwnAction = { at: 0 };

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useOptimistic, useState, useTransition } from "react";
 import { Avatar } from "@/components/avatar";
 import { Overlay } from "@/components/overlay";
@@ -19,13 +20,14 @@ import {
   inviteNewFriend,
   inviteToPlan,
   leavePlan,
+  loadPlan,
   requestToJoin,
 } from "./plan-actions";
 import { FindATime } from "./find-a-time";
 import { PlaceSection } from "./place-section";
 import { PlanForm } from "./plan-form";
 import { PlanLive } from "./plan-live";
-import { meIn, without, type Patch, type Run } from "./plan-run";
+import { lastOwnAction, meIn, without, type Patch, type Run } from "./plan-run";
 
 type Mode = "view" | "edit" | "invite" | "join";
 
@@ -43,23 +45,45 @@ export function PlanPanel({
   const [mode, setMode] = useState<Mode>("view");
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
-  // The plan as it will be once the action lands; back to the server's version when it does (or fails)
-  const [plan, applyOptimistic] = useOptimistic(fromServer, (p: PlanDetail, patch: Patch) => patch(p));
+  // A change that shows only in this plan comes back as the plan itself (no full page refresh);
+  // it holds until the page sends a newer version.
+  const [latest, setLatest] = useState<{ from: PlanDetail; plan: PlanDetail } | null>(null);
+  const current = latest && latest.from === fromServer ? latest.plan : fromServer;
+  // The plan as it will be once the action lands; back to the real version when it does (or fails)
+  const [plan, applyOptimistic] = useOptimistic(current, (p: PlanDetail, patch: Patch) => patch(p));
   const busy = useBusy();
   const cancelled = plan.status === "cancelled";
 
   const run: Run = (action, after, optimistic) => {
     const done = busy.begin();
+    lastOwnAction.at = Date.now();
     start(async () => {
       setError(null);
       if (optimistic) applyOptimistic(optimistic);
       try {
         const res = await action();
         if (!res.ok) return setError(res.error);
+        const next = res.plan;
+        if (next) start(() => setLatest({ from: fromServer, plan: next }));
         after?.();
       } finally {
+        lastOwnAction.at = Date.now();
         done();
       }
+    });
+  };
+
+  // Someone else changed this plan: fetch just the plan. If it moved on the calendar (new date, time,
+  // place or status), re-render the whole page instead.
+  const router = useRouter();
+  const reloadPlan = (checkCalendar: boolean) => {
+    const from = fromServer;
+    void loadPlan(from.plan_id).then((res) => {
+      const next = res.ok ? res.plan : undefined;
+      if (!next) return;
+      const moved = (["plan_date", "start_time", "location", "status", "title"] as const).some((k) => next[k] !== from[k]);
+      if (checkCalendar && moved) router.refresh();
+      else start(() => setLatest({ from, plan: next }));
     });
   };
 
@@ -78,7 +102,7 @@ export function PlanPanel({
 
   return (
     <Overlay title={title} onClose={onClose}>
-      {!cancelled && <PlanLive planId={plan.plan_id} />}
+      {!cancelled && <PlanLive planId={plan.plan_id} me={plan.me} onPlanChanged={reloadPlan} />}
       <div
         className={`space-y-5 ${cancelled ? "opacity-70" : ""}`}
         onClickCapture={busy.capture}
@@ -481,7 +505,7 @@ function HostPending({
                     className="sq-btn sq-btn--sm sq-btn--confirm"
                     disabled={pending}
                     onClick={() =>
-                      run(() => answerRequest(r.participation_id, true), undefined, (p) => ({
+                      run(() => answerRequest(plan.plan_id, r.participation_id, true), undefined, (p) => ({
                         ...p,
                         pending: p.pending.filter((x) => x.participation_id !== r.participation_id),
                         confirmed: [...without(p.confirmed, r.person.user_id), r.person],
@@ -496,7 +520,7 @@ function HostPending({
                     className="sq-btn sq-btn--sm sq-btn--ghost"
                     disabled={pending}
                     onClick={() =>
-                      run(() => answerRequest(r.participation_id, false), undefined, (p) => ({
+                      run(() => answerRequest(plan.plan_id, r.participation_id, false), undefined, (p) => ({
                         ...p,
                         pending: p.pending.filter((x) => x.participation_id !== r.participation_id),
                         confirmed: p.confirmed,

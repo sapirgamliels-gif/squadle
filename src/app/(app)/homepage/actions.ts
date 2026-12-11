@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { refresh as refreshRoute } from "next/cache";
 import { requireUser } from "@/lib/auth";
 import type { Visibility } from "@/lib/types";
 
@@ -49,7 +49,7 @@ export async function saveFreeSlot(input: FreeSlotInput): Promise<ActionResult> 
     p_friend_ids: input.friendIds,
   });
   if (error) return { ok: false, error: KNOWN.find((k) => error.message.includes(k)) ?? "That didn't save. Try again" };
-  revalidatePath("/", "layout");
+  refreshRoute();
   return { ok: true };
 }
 
@@ -57,6 +57,6 @@ export async function deleteFreeSlot(slotId: number): Promise<ActionResult> {
   const { supabase } = await requireUser();
   const { error } = await supabase.from("free_slots").delete().eq("slot_id", slotId);
   if (error) return { ok: false, error: "That didn't go through. Try again" };
-  revalidatePath("/", "layout");
+  refreshRoute();
   return { ok: true };
 }

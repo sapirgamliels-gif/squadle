@@ -1,13 +1,14 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { refresh as refreshRoute } from "next/cache";
 import { requireUser } from "@/lib/auth";
 import { PHOTO_BUCKET } from "@/lib/album";
 
 export type AlbumResult = { ok: true } | { ok: false; error: string };
 
 const fail = (error: string): AlbumResult => ({ ok: false, error });
-const refresh = (planId: number) => revalidatePath(`/album/${planId}`);
+// Re-render the album page being looked at
+const refresh = () => refreshRoute();
 
 /** Database guard messages are written for people; anything else gets a generic line */
 const KNOWN = ["The album opens when the plan starts", "Only people in the plan can add to its album"];
@@ -32,7 +33,7 @@ export async function addPhotos(planId: number, paths: string[]): Promise<AlbumR
     await supabase.storage.from(PHOTO_BUCKET).remove(clean);
     return fail(friendly(error.message, "The photos didn't save. Try again"));
   }
-  refresh(planId);
+  refresh();
   return { ok: true };
 }
 
@@ -46,7 +47,7 @@ export async function setCaption(planId: number, photoId: number, caption: strin
     .eq("uploaded_by", user.id)
     .select("photo_id");
   if (error || !data?.length) return fail("The caption didn't save. Try again");
-  refresh(planId);
+  refresh();
   return { ok: true };
 }
 
@@ -56,7 +57,7 @@ export async function deletePhoto(planId: number, photoId: number): Promise<Albu
   const { data, error } = await supabase.from("plan_photos").delete().eq("photo_id", photoId).select("file_url");
   if (error || !data?.length) return fail("That photo can't be removed");
   await supabase.storage.from(PHOTO_BUCKET).remove(data.map((d) => d.file_url));
-  refresh(planId);
+  refresh();
   return { ok: true };
 }
 
@@ -67,7 +68,7 @@ export async function addNote(planId: number, body: string): Promise<AlbumResult
   if (text.length > 2000) return fail("Keep it under 2000 characters");
   const { error } = await supabase.from("plan_notes").insert({ plan_id: planId, author_id: user.id, body: text });
   if (error) return fail(friendly(error.message, "The note didn't save. Try again"));
-  refresh(planId);
+  refresh();
   return { ok: true };
 }
 
@@ -75,6 +76,6 @@ export async function deleteNote(planId: number, noteId: number): Promise<AlbumR
   const { supabase } = await requireUser();
   const { data, error } = await supabase.from("plan_notes").delete().eq("note_id", noteId).select("note_id");
   if (error || !data?.length) return fail("That note can't be removed");
-  refresh(planId);
+  refresh();
   return { ok: true };
 }
