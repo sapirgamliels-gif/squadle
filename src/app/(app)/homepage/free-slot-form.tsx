@@ -58,7 +58,7 @@ export function FreeSlotForm({
       </div>
       <label className="block">
         <span className="sq-label">
-          Note <span className="font-normal text-muted">(optional)</span>
+          Note
         </span>
         <input
           value={note}

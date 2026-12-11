@@ -72,12 +72,21 @@ export function CoachMarks({
 
     const measure = () => {
       if (!el || !el.isConnected) return;
-      const r = el.getBoundingClientRect();
+      // Every element with the target (e.g. the menu button and its open menu) shows through as one
+      const boxes = [...document.querySelectorAll(selector)].map((x) => x.getBoundingClientRect()).filter((b) => b.width > 0);
+      if (boxes.length === 0) return;
+      const r = {
+        top: Math.min(...boxes.map((b) => b.top)),
+        left: Math.min(...boxes.map((b) => b.left)),
+        bottom: Math.max(...boxes.map((b) => b.bottom)),
+        right: Math.max(...boxes.map((b) => b.right)),
+      };
+      const width = r.right - r.left;
       const vh = window.innerHeight;
       // A tall element shows only its visible part
       const top = Math.max(r.top, EDGE);
       const bottom = Math.min(r.bottom, vh - EDGE);
-      setHole({ top: top - PAD, left: r.left - PAD, width: r.width + PAD * 2, height: Math.max(bottom - top, 0) + PAD * 2 });
+      setHole({ top: top - PAD, left: r.left - PAD, width: width + PAD * 2, height: Math.max(bottom - top, 0) + PAD * 2 });
       viewport();
     };
     // Follow it for a moment while it scrolls into place

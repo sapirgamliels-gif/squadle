@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Overlay } from "@/components/overlay";
 import type { PlanDetail } from "@/lib/plans";
 import { WEEKDAYS, monthLabel, type Ymd } from "@/lib/calendar";
@@ -136,10 +136,11 @@ export function Calendar(props: CalendarProps) {
       </div>
 
       {/* Heatmap filter */}
-      <div className="space-y-2" data-tour="overlap">
-        <label className="flex items-center gap-2">
-          <span className="sq-muted shrink-0 font-semibold">Show overlap for</span>
+      <div className="space-y-2">
+        <div className="flex items-center gap-2">
           <select
+            aria-label="Show overlap for"
+            data-tour="overlap"
             value={filterValue}
             onChange={(e) => {
               const v = e.target.value;
@@ -149,15 +150,16 @@ export function Calendar(props: CalendarProps) {
             }}
             className="min-w-0 flex-1 rounded-full bg-white px-4 py-2 font-semibold"
           >
-            <option value="all">All friends</option>
+            <option value="all">Overlap: All friends</option>
             {groups.map((g) => (
               <option key={g.group_id} value={`g:${g.group_id}`}>
-                {g.name}
+                Overlap: {g.name}
               </option>
             ))}
-            <option value="friends">Choose friends…</option>
+            <option value="friends">Overlap: Choose friends…</option>
           </select>
-        </label>
+          <Legend />
+        </div>
         {filter.kind === "friends" && (
           <div className="flex flex-wrap gap-2">
             {friends.length === 0 && <p className="sq-muted">Add friends on your profile first.</p>}
@@ -238,24 +240,6 @@ export function Calendar(props: CalendarProps) {
         </div>
       </div>
 
-      <ul className="sq-muted flex flex-wrap gap-x-4 gap-y-1.5 text-[13px]" aria-label="Legend">
-        <li className="flex items-center gap-1.5">
-          <span className="size-2 rounded-full bg-blue" /> You&apos;re free
-        </li>
-        <li className="flex items-center gap-1.5">
-          <span className="size-2 rounded-full bg-violet" /> Friends free
-        </li>
-        <li className="flex items-center gap-1.5">
-          <span className="size-2 rounded-full bg-pink" /> Your plan
-        </li>
-        <li className="flex items-center gap-1.5">
-          <span className="size-2 rounded-full border border-pink" /> Plan you can join
-        </li>
-        <li className="flex items-center gap-1.5">
-          <span className="h-3 w-5 rounded bg-[#A6E9CF]" /> 2+ friends free together
-        </li>
-      </ul>
-
       {undated.length > 0 && (
         <section className="space-y-2">
           <h2 className="sq-section">No date yet</h2>
@@ -316,3 +300,58 @@ export function Calendar(props: CalendarProps) {
   );
 }
 
+
+/** What the calendar's colors mean: behind a small ⓘ button, so it's there when needed */
+function Legend() {
+  const [open, setOpen] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: PointerEvent) => !root.current?.contains(e.target as Node) && setOpen(false);
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    document.addEventListener("pointerdown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+  return (
+    <div ref={root} className="relative shrink-0">
+      <button
+        type="button"
+        aria-label="What the colors mean"
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+        className="flex size-10 items-center justify-center rounded-full bg-white text-muted hover:text-navy"
+      >
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="9" />
+          <path d="M12 11v5M12 7.5v.01" />
+        </svg>
+      </button>
+      {open && (
+        <ul
+          aria-label="Legend"
+          className="absolute top-full right-0 z-20 mt-2 w-60 space-y-2 rounded-[22px] bg-white p-4 text-[14px] font-semibold shadow-[0_12px_40px_rgba(29,43,83,0.25)] motion-safe:animate-[sq-menu-in_0.15s_ease-out]"
+        >
+          <li className="flex items-center gap-2.5">
+            <span className="size-2.5 rounded-full bg-blue" /> You&apos;re free
+          </li>
+          <li className="flex items-center gap-2.5">
+            <span className="size-2.5 rounded-full bg-violet" /> Friends free
+          </li>
+          <li className="flex items-center gap-2.5">
+            <span className="size-2.5 rounded-full bg-pink" /> Your plan
+          </li>
+          <li className="flex items-center gap-2.5">
+            <span className="size-2.5 rounded-full border border-pink" /> Plan you can join
+          </li>
+          <li className="flex items-center gap-2.5">
+            <span className="h-3 w-5 rounded bg-[#A6E9CF]" /> 2+ friends free together
+          </li>
+        </ul>
+      )}
+    </div>
+  );
+}

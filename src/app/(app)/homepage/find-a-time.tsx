@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Avatar } from "@/components/avatar";
 import { BottomSheet } from "@/components/bottom-sheet";
 import { colorForId } from "@/lib/brand";
@@ -168,17 +168,11 @@ export function FindATime({
 
   return (
     <section className="space-y-3" aria-labelledby="find-a-time" data-tour="find-a-time">
-      <div>
+      <div className="flex items-baseline gap-2">
         <h3 id="find-a-time" className="sq-card-title">Find a time</h3>
-        <p className="sq-muted">
-          {day
-            ? plan.isHost
-              ? "Drag on your column to mark your time. Tap or drag on Together to pick the time."
-              : "Drag on your column to mark when you're free."
-            : plan.isHost
-              ? `Everyone marks when they're free. Tap a day to see it and pick the time. ${marked.size} of ${total} marked.`
-              : `Tap a day to mark when you're free. ${shortName(plan.host)} picks the time. ${marked.size} of ${total} marked.`}
-        </p>
+        <span className="sq-muted text-[13px] font-semibold">
+          {marked.size} of {total} marked
+        </span>
       </div>
 
       {day ? (
@@ -332,7 +326,7 @@ function MonthView({
         >
           {allDayMode ? "✓" : ""}
         </span>
-        {allDayMode ? "All day: tap the days you're free. Done?" : "All day"}
+        {allDayMode ? "Tap your free days · Done" : "All day"}
       </button>
 
       <div
@@ -412,6 +406,8 @@ function MonthView({
 
 // ---------------------------------------------------------------- day
 
+const DAY_HINT_KEY = "sq-day-hint-seen";
+
 function DayView({
   day,
   today,
@@ -451,6 +447,19 @@ function DayView({
   onPick: (r: Range) => void;
   lastDay: Ymd;
 }) {
+  // The how-to line shows only the first time someone opens a day (then never again on this device)
+  const [hint] = useState(() => {
+    try {
+      return !localStorage.getItem(DAY_HINT_KEY);
+    } catch {
+      return false;
+    }
+  });
+  useEffect(() => {
+    try {
+      localStorage.setItem(DAY_HINT_KEY, "1");
+    } catch {}
+  }, []);
   const counts = HOURS.map((h) => whoFree({ date: day, from: h, to: h + 1 }));
   const best = Math.max(0, ...counts);
   const allDay = isAllDay(day);
@@ -700,10 +709,13 @@ function DayView({
           </div>
         </div>
       </div>
-      <p className="text-center text-[13px] font-semibold text-muted">
-        {isHost ? "Tap or drag on Together to pick a time. " : "Tap Together to see who's free. "}
-        Swipe sideways for another day.
-      </p>
+      {hint && (
+        <p className="text-center text-[13px] font-semibold text-muted">
+          Drag on your column to mark when you&apos;re free.{" "}
+          {isHost ? "Tap or drag on Together to pick a time. " : "Tap Together to see who's free. "}
+          Swipe sideways for another day.
+        </p>
+      )}
     </div>
   );
 }

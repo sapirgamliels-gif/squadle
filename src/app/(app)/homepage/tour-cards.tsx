@@ -31,9 +31,7 @@ export function TourCards() {
           <h2 id="link-invite" className="sq-card-title">
             {who} invited you to &quot;{plan.title}&quot;
           </h2>
-          <p className="sq-muted">
-            {accepted ? "Open the plan to see who's in and help pick the time and place." : `Accept ${who}'s friend request to join the plan.`}
-          </p>
+          {!accepted && <p className="sq-muted">Accept {who}&apos;s friend request to join</p>}
         </div>
         {accepted ? (
           <Link href={href} scroll={false} className="sq-btn sq-btn--primary">
@@ -81,7 +79,6 @@ function TakeTourCard() {
         <h2 id="take-tour" className="sq-card-title">
           New to Squadle?
         </h2>
-        <p className="sq-muted">See how it works in a minute.</p>
       </div>
       <div className="flex shrink-0 flex-col items-end gap-1">
         <button type="button" className="sq-btn sq-btn--sm sq-btn--primary" onClick={takeOffer}>

@@ -16,12 +16,6 @@ export function FriendGroups({ groups, friends }: { groups: FriendGroup[]; frien
 
   return (
     <div className="space-y-3">
-      {groups.length === 0 && editing !== "new" && (
-        <p className="sq-muted">
-          Squads like &quot;Close Friends&quot; or &quot;Work Crew&quot; make it quick to pick who sees your free time and
-          plans. Only you see your squads.
-        </p>
-      )}
       {groups.map((g) =>
         editing === g.group_id ? (
           <GroupEditor key={g.group_id} group={g} friends={friends} onDone={() => setEditing(null)} />

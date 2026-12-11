@@ -118,7 +118,7 @@ export function PlanPanel({
           <div className="rounded-2xl bg-white px-4 py-3">
             <p className="font-bold">This plan was cancelled</p>
             <p className="sq-muted">
-              {plan.isHost ? "You called it off." : `${shortName(plan.host)} called it off.`} It stays here so you know.
+              {plan.isHost ? "You called it off." : `${shortName(plan.host)} called it off.`}
             </p>
           </div>
         )}
@@ -392,7 +392,7 @@ function JoinForm({
       <p className="font-bold">Ask {shortName(plan.host)} to join</p>
       <label className="block">
         <span className="sq-label">
-          Message <span className="font-normal text-muted">(optional)</span>
+          Message
         </span>
         <textarea
           value={message}
@@ -439,7 +439,6 @@ function InviteMore({
   return (
     <div className="space-y-3">
       <p className="font-bold">Invite friends</p>
-      <p className="sq-muted">Inviting a squad invites the people in it right now.</p>
       <PeoplePicker
         groups={groups}
         friends={available}
@@ -566,7 +565,6 @@ function HostPending({
               </li>
             ))}
           </ul>
-          <p className="sq-muted mt-1.5 px-1">They get the invite once they accept.</p>
         </section>
       )}
       {links.length > 0 && (
@@ -588,7 +586,6 @@ function HostPending({
               </li>
             ))}
           </ul>
-          <p className="sq-muted mt-1.5 px-1">They get the invite once they sign up with this number.</p>
         </section>
       )}
     </>

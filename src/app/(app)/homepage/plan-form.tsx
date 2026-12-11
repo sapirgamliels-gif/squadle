@@ -95,7 +95,7 @@ export function PlanForm({
       {!plan && (
         <fieldset className="space-y-2">
           <legend className="sq-label">
-            Invite <span className="font-normal text-muted">(optional)</span>
+            Invite
           </legend>
           <PeoplePicker
             groups={groups}
@@ -118,7 +118,7 @@ export function PlanForm({
           />
           {invitedPhones.length > 0 && (
             <p className="sq-muted">
-              Invited to Squadle: {invitedPhones.join(", ")}. They&apos;ll get this plan&apos;s invite once they join.
+              Invited to Squadle: {invitedPhones.join(", ")}. Joins once they sign up.
             </p>
           )}
           {newFriends.length > 0 && (
@@ -140,7 +140,7 @@ export function PlanForm({
                 ))}
               </ul>
               <p className="sq-muted">
-                They&apos;ll get a friend request, and the invite once they accept.
+                Friend request first
               </p>
             </div>
           )}
@@ -154,45 +154,45 @@ export function PlanForm({
         </fieldset>
       )}
 
+      {/* Empty date, time or place: left open, and everyone helps decide */}
       <div className="grid grid-cols-2 gap-3">
         <label className="block">
-          <span className="sq-label">
-            Date <span className="font-normal text-muted">(optional)</span>
-          </span>
-          <input type="date" min={todayIL()} value={date} onChange={(e) => setDate(e.target.value)} className="sq-field !bg-white" />
+          <span className="sq-label">Date</span>
+          <OpenField empty={!date}>
+            <input
+              type="date"
+              min={todayIL()}
+              value={date}
+              onChange={(e) => setDate(e.target.value)}
+              className={`sq-field !bg-white ${date ? "" : "text-transparent focus:text-navy"}`}
+            />
+          </OpenField>
         </label>
         <label className="block">
-          <span className="sq-label">
-            Time <span className="font-normal text-muted">(optional)</span>
-          </span>
-          <input
-            type="time"
-            step={900}
-            value={time}
-            onChange={(e) => setTime(e.target.value)}
-            disabled={!date}
-            className="sq-field !bg-white"
-          />
+          <span className="sq-label">Time</span>
+          <OpenField empty={!time}>
+            <input
+              type="time"
+              step={900}
+              value={time}
+              onChange={(e) => setTime(e.target.value)}
+              disabled={!date}
+              className={`sq-field !bg-white ${time ? "" : "text-transparent focus:text-navy"}`}
+            />
+          </OpenField>
         </label>
       </div>
       <label className="block">
-        <span className="sq-label">
-          Place <span className="font-normal text-muted">(optional)</span>
-        </span>
+        <span className="sq-label">Place</span>
         <input
           value={location}
           onChange={(e) => setLocation(e.target.value)}
           maxLength={120}
-          placeholder="Where?"
+          placeholder={placeLocked ? "The squad is voting in a poll" : "Open – decide together"}
           disabled={placeLocked}
           className="sq-field !bg-white disabled:opacity-60"
         />
       </label>
-      <p className="sq-muted -mt-2">
-        {placeLocked
-          ? "Everyone is deciding the place in a poll."
-          : "Leave the date or place open and everyone helps decide."}
-      </p>
 
       <AudiencePicker
         value={audience}
@@ -254,5 +254,22 @@ function FreeTogetherHint({ invitees, onPick }: { invitees: string[]; onPick: (w
         ))}
       </div>
     </div>
+  );
+}
+
+/** A date or time field that's still empty reads "Open" (native date/time fields have no placeholder) */
+function OpenField({ empty, children }: { empty: boolean; children: React.ReactNode }) {
+  return (
+    <span className="group relative block">
+      {children}
+      {empty && (
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-y-0 left-4 flex items-center text-muted/80 group-focus-within:hidden"
+        >
+          Open
+        </span>
+      )}
+    </span>
   );
 }

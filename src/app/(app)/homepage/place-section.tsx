@@ -340,16 +340,7 @@ function BeforePoll({
 
   return (
     <section className="space-y-3" aria-labelledby="place-ideas" data-tour="place">
-      <div>
-        <h3 id="place-ideas" className="sq-card-title">Where should we go?</h3>
-        <p className="sq-muted">
-          {plan.isHost
-            ? list.length > 0
-              ? "Tap a place to go with it, or send a poll and let everyone decide."
-              : "Suggest places, or set the place yourself."
-            : `Suggest a place. ${shortName(plan.host)} decides or sends a poll.`}
-        </p>
-      </div>
+      <h3 id="place-ideas" className="sq-card-title">Where should we go?</h3>
 
       {list.length > 0 && (
         <Cards
@@ -411,7 +402,7 @@ function BeforePoll({
       )}
 
       {confirm && (
-        <BottomSheet title={`Go with ${confirm.location}?`} subtitle="It becomes the plan's place and everyone hears." onClose={() => setConfirm(null)}>
+        <BottomSheet title={`Go with ${confirm.location}?`} onClose={() => setConfirm(null)}>
           <div className="space-y-2 pt-1">
             <button
               type="button"
@@ -462,28 +453,24 @@ function Poll({ plan, me, pending, run }: { plan: PlanDetail; me: string; pendin
 
   return (
     <section className="space-y-3" aria-labelledby="place-poll" data-tour="place">
-      <div>
+      <div className="flex items-baseline gap-2">
         <h3 id="place-poll" className="sq-card-title">
           {options.length === 2 ? "This or that?" : "Where should we go?"}
         </h3>
-        <p className="sq-muted">
-          Tap your pick{options.length > 2 ? ", swipe to see the others" : ""}. You can change it until the poll ends. {voted} of {total}{" "}
-          voted.
-        </p>
+        <span className="sq-muted text-[13px] font-semibold">
+          {voted} of {total} voted
+        </span>
       </div>
 
       <Cards options={options} me={me} people={peopleOf(plan)} inPoll onTap={choose} />
 
-      <p className="sq-muted">
-        The poll ends when everyone voted{plan.isHost ? " or when you end it" : ""}. The most votes wins.
-      </p>
       {plan.isHost && (
         <button type="button" className="sq-btn sq-btn--secondary" disabled={pending} onClick={() => setEnding(true)}>
           End poll
         </button>
       )}
       {ending && (
-        <BottomSheet title="End the poll now?" subtitle="The most votes wins. On a tie, you pick." onClose={() => setEnding(false)}>
+        <BottomSheet title="End the poll now?" onClose={() => setEnding(false)}>
           <div className="space-y-2 pt-1">
             <button
               type="button"
@@ -510,14 +497,9 @@ function Tie({ plan, pending, run }: { plan: PlanDetail; pending: boolean; run: 
   const tied = plan.suggestions.filter((s) => s.voters.length === top);
   return (
     <section className="space-y-3" aria-labelledby="place-tie" data-tour="place">
-      <div>
-        <h3 id="place-tie" className="sq-card-title">It&apos;s a tie!</h3>
-        <p className="sq-muted">
-          {plan.isHost
-            ? "The poll is over. You pick between the tied places."
-            : `The poll is over. ${shortName(plan.host)} picks between the tied places.`}
-        </p>
-      </div>
+      <h3 id="place-tie" className="sq-card-title">
+        {plan.isHost ? "It's a tie. You pick." : `It's a tie. ${shortName(plan.host)} picks.`}
+      </h3>
       <ul className="space-y-2">
         {tied.map((s) => (
           <li key={s.suggestion_id} className="flex items-center gap-3 rounded-2xl bg-white p-3">

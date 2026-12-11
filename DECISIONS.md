@@ -9,7 +9,10 @@ These decisions override SPEC.md wherever the two differ.
 
 ## Homepage
 - The homepage (/homepage) is the calendar. Month view, navigate between months, day cells show plans, my free time and friends' visible free time.
-- The Squadle logo in the header links to the homepage.
+- The Squadle logo in the header links to the homepage. The header shows the logo only (no tagline).
+- Header menu: one button on the right of the header (a rounded white frame with 2×3 dots in the friend colors, the green one a little bigger: "the day everyone's free"). Unread notifications show as a small white badge with the count on its corner. It opens a small card: Profile (my avatar and name), Notifications (with the unread count; opens the notifications panel) and ERD (/erd, on screens 1024px and wider only). It closes on a tap outside it or Escape.
+- Splash: when the app opens, a navy screen for about 1.5 seconds: four dots in the friend colors fly in from the corners and shrink into the middle, the logo pops out of that point and "Shared schedule with the squad." fades in under it, then it fades into the app. Once per browser session (not on every page), skippable by a tap, and a plain fade with reduced motion.
+- Calm screens: few explanatory sentences. The calendar's color legend is behind a small ⓘ button; the drag/swipe hint in a plan's day view shows only the first time someone opens a day.
 
 ## General
 - App name: Squadle.
@@ -98,10 +101,10 @@ These decisions override SPEC.md wherever the two differ.
 - In plan creation: after the host picks invitees, show when all of them are free.
 
 ## Notifications
-- All requests and updates (friend requests, activity invitations, join requests, cancellations) appear in a notifications panel that opens as an overlay (bell icon) on top of the current page.
+- All requests and updates (friend requests, activity invitations, join requests, cancellations) appear in a notifications panel that opens as an overlay (from the header menu) on top of the current page.
 - It is not a separate page.
 - MVP: in-app notifications only. No push, no email.
-- Real-time: new notifications appear immediately, without refreshing (Supabase Realtime). The bell's badge updates live, and a small toast briefly shows the new notification (e.g. "Dana marked her availability for Friday drinks").
+- Real-time: new notifications appear immediately, without refreshing (Supabase Realtime). The header menu's badge updates live, and a small toast briefly shows the new notification (e.g. "Dana marked her availability for Friday drinks").
 - Inside an open plan, new availability marks and location suggestions also appear live.
 
 ## Database design rules
@@ -131,7 +134,7 @@ Design the database as a relational model normalized to 3NF:
 
 ## Product tour
 - First-time users get a guided tour (coach marks): the screen dims in navy and one element at a time shows through a rounded cut-out, with a card next to it (title, text, progress dots, Back / Next / Skip tour). It's built into the app (no tour library), mobile-first.
-- The main tour starts by itself on the calendar the first time, goes through the calendar, the plan "Friday drinks" (Find a time, Where should we go?, Invite friends, Copy link), Memories, notifications and the profile avatar, then continues on the profile (add friends by phone, "New squad") and ends with "You're all set!".
+- The main tour starts by itself on the calendar the first time, goes through the calendar, the plan "Friday drinks" (Find a time, Where should we go?, Invite friends, Copy link), Memories, the header menu (opened, showing the demo notification), then continues on the profile (add friends by phone, "New squad") and ends with "You're all set!".
 - Demo squad: while the main tour runs, the app shows a made-up squad instead of the person's data: 4 friends (Maya, Noam, Tal, Yoni), free time with green overlap days, the squad "Close Friends", the plans "Friday drinks" (no date yet, 2 of 4 marked, 2 places suggested) and "Beach day", and a notification. A "Demo squad" badge shows at the top.
   - Display only: the demo data is built in the browser (src/lib/demo-data.ts). It's never sent to the server, never saved, and nobody else sees it. Nothing can be created, changed or deleted while it shows: taps on the page are blocked, and every action ignores the demo.
   - When the tour ends or is skipped, at any step, the real data comes back at once, without a reload.
