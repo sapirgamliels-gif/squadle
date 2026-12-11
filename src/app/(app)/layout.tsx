@@ -23,6 +23,8 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
       me={me}
       mainCompletedAt={profile.main_tour_completed_at}
       planCompletedAt={profile.plan_tour_completed_at}
+      offerCount={profile.tour_offer_count}
+      offerSeenAt={profile.tour_offer_seen_at}
       linkInvite={linkInvite}
     >
       {/* Full-width Navy bar, stuck to the top while scrolling */}

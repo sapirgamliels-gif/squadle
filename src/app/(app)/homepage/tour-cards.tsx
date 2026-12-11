@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { useTour } from "@/components/tour/tour-provider";
 import { respondToRequest } from "@/app/(app)/profile/friend-actions";
 
@@ -10,10 +10,11 @@ import { respondToRequest } from "@/app/(app)/profile/friend-actions";
  * DECISIONS "Product tour", on the calendar:
  * - Signed up through a plan link: the plan they were invited to. Their inviter's friend request
  *   comes first (the invite waits on it), so accepting it here opens the plan, and its short tour.
- * - Had that plan tour on an earlier visit: a small card offers the main tour.
+ * - Had that plan tour: a small card offers the main tour, right after it and once more on the next
+ *   visit (then only Replay tour on the profile).
  */
 export function TourCards() {
-  const { demo, linkInvite, offerMainTour, startMain, dismissMainTour } = useTour();
+  const { demo, linkInvite, offerMainTour } = useTour();
   const router = useRouter();
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -65,25 +66,31 @@ export function TourCards() {
     );
   }
 
-  if (offerMainTour)
-    return (
-      <section className="sq-card mb-4 flex items-center gap-3" aria-labelledby="take-tour">
-        <div className="min-w-0 flex-1">
-          <h2 id="take-tour" className="sq-card-title">
-            New to Squadle?
-          </h2>
-          <p className="sq-muted">See how it works in a minute.</p>
-        </div>
-        <div className="flex shrink-0 flex-col items-end gap-1">
-          <button type="button" className="sq-btn sq-btn--sm sq-btn--primary" onClick={startMain}>
-            Take the tour
-          </button>
-          <button type="button" className="sq-muted text-[14px] font-semibold hover:underline" onClick={dismissMainTour}>
-            Not now
-          </button>
-        </div>
-      </section>
-    );
+  if (offerMainTour) return <TakeTourCard />;
 
   return null;
+}
+
+function TakeTourCard() {
+  const { offerShown, takeOffer, dismissOffer } = useTour();
+  // Counted when it's actually on screen: dismissed or ignored, it gets one more visit
+  useEffect(offerShown, [offerShown]);
+  return (
+    <section className="sq-card mb-4 flex items-center gap-3" aria-labelledby="take-tour">
+      <div className="min-w-0 flex-1">
+        <h2 id="take-tour" className="sq-card-title">
+          New to Squadle?
+        </h2>
+        <p className="sq-muted">See how it works in a minute.</p>
+      </div>
+      <div className="flex shrink-0 flex-col items-end gap-1">
+        <button type="button" className="sq-btn sq-btn--sm sq-btn--primary" onClick={takeOffer}>
+          Take the tour
+        </button>
+        <button type="button" className="sq-muted text-[14px] font-semibold hover:underline" onClick={dismissOffer}>
+          Not now
+        </button>
+      </div>
+    </section>
+  );
 }

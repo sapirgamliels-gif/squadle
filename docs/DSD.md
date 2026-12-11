@@ -68,6 +68,8 @@ erDiagram
 | created_at | timestamptz | NN |
 | main_tour_completed_at | timestamptz | When the person finished or skipped the main product tour (null: not yet). Only they can set it; read only through my_profile() |
 | plan_tour_completed_at | timestamptz | The same, for the short plan tour (people who joined through a plan link) |
+| tour_offer_count | smallint | How many visits showed the "Take the tour" card, 0-2 (2: never again; also set when they take the tour). Default 0. Only they can set it; read only through my_profile() |
+| tour_offer_seen_at | timestamptz | When that card last showed (a later visit may show it once more) |
 
 ### 2. FRIENDSHIPS — a friend request and, once accepted, the friendship
 | Column | Type | Keys / rules |
