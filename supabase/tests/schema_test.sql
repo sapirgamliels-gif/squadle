@@ -642,5 +642,33 @@ set role authenticated;
 set request.jwt.claim.sub = :b;
 \echo 'EXPECT ERR others can''t read tour progress'
 select main_tour_completed_at from users where user_id = :a;
+\echo '=== TOUR OFFER: the "Take the tour" card is counted on my own row, at most twice'
+set role authenticated;
+set request.jwt.claim.sub = :a;
+do $$ begin
+  if (select tour_offer_count from my_profile()) <> 0 or (select tour_offer_seen_at from my_profile()) is not null then
+    raise exception 'nobody has seen the card yet';
+  end if;
+end $$;
+update users set tour_offer_count = 1, tour_offer_seen_at = now() where user_id = :a;
+do $$ begin
+  if (select tour_offer_count from my_profile()) <> 1 or (select tour_offer_seen_at from my_profile()) is null then
+    raise exception 'Ana should see that the card was shown once';
+  end if;
+end $$;
+\echo 'EXPECT ERR the card is shown at most twice'
+update users set tour_offer_count = 3 where user_id = :a;
+\echo '--- someone else''s card'
+update users set tour_offer_count = 2 where user_id = :b;
+reset role;
+do $$ begin
+  if (select tour_offer_count from users where user_id = '00000000-0000-0000-0000-0000000000b1') <> 0 then
+    raise exception 'Ana must not be able to change Ben''s card';
+  end if;
+end $$;
+set role authenticated;
+set request.jwt.claim.sub = :b;
+\echo 'EXPECT ERR others can''t read whether the card was shown'
+select tour_offer_count from users where user_id = :a;
 \echo '--- nothing else opens up'
 reset role;
