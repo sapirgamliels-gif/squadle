@@ -67,6 +67,7 @@ These decisions override SPEC.md wherever the two differ.
 - When the host changes the date, time or location, participants are notified.
 - Someone who left a plan or was declined can request to join again, with only one pending request at a time.
 - A plan's album (photos and notes) opens when the plan starts: its date and start time (Israel time). A plan with a date but no time opens at the start of that day. A plan without a date has no album yet. A plan shows in Memories from the same moment.
+- Memories is a month calendar (same look as the home calendar, ‹ › between months), opening on the most recent month with memories. A day with a memory shows a photo from it as the day's background, the day number on top; several plans that day show the first one's photo (earliest start) and a "+N" badge, and tapping the day lists them to pick one. A memory without photos shows 📸 on a lavender day. Tapping a day with one memory opens its album. Other days look like empty calendar days. The home screen's "📸 Memories" card leads there.
 
 ## Finding a time for a plan (when it has no date yet)
 - Happens after the plan is created. A plan without a date shows a "Find a time" section.

@@ -2,17 +2,20 @@ import Link from "next/link";
 import { PageHeader } from "@/components/page-header";
 import { requireUser } from "@/lib/auth";
 import { signPaths } from "@/lib/album";
-import { dayLabel, hasStarted, hhmm, nowIL, todayIL } from "@/lib/calendar";
+import { addMonths, hasStarted, monthGrid, monthKey, nowIL, parseMonth, todayIL, type Ymd } from "@/lib/calendar";
+import { MemoriesCalendar, type Memory } from "./memories-calendar";
 
 type Row = {
   plan: { plan_id: number; title: string; plan_date: string; start_time: string | null; location: string | null };
 };
 
 /**
- * SPEC 3.4 / DSD: history: plans I went to (confirmed) that have started, not cancelled.
- * Newest first, each with its album's cover and size.
+ * SPEC 3.4 / DSD: history: plans I went to (confirmed) that have started, not cancelled,
+ * shown on a month calendar with a photo from each (DECISIONS "Memories").
+ * Opens on the most recent month with memories; ?month=YYYY-MM moves between months.
  */
-export default async function HistoryPage() {
+export default async function HistoryPage({ searchParams }: PageProps<"/history">) {
+  const params = await searchParams;
   const { supabase, user } = await requireUser();
   const today = todayIL();
 
@@ -31,7 +34,8 @@ export default async function HistoryPage() {
   const plans = (data ?? [])
     .map((r) => r.plan)
     .filter((p) => hasStarted(p.plan_date, p.start_time, now))
-    .sort((a, b) => b.plan_date.localeCompare(a.plan_date) || (b.start_time ?? "").localeCompare(a.start_time ?? ""));
+    // Earliest first within a day: the first plan of a day is the one whose photo shows
+    .sort((a, b) => a.plan_date.localeCompare(b.plan_date) || (a.start_time ?? "").localeCompare(b.start_time ?? ""));
 
   // Photo counts and the newest photo of each album, as its cover
   const ids = plans.map((p) => p.plan_id);
@@ -48,7 +52,21 @@ export default async function HistoryPage() {
     count.set(p.plan_id, (count.get(p.plan_id) ?? 0) + 1);
     if (!cover.has(p.plan_id)) cover.set(p.plan_id, p.file_url);
   }
-  const urls = await signPaths(supabase, [...cover.values()]);
+  const latest = plans.at(-1)?.plan_date ?? today;
+  const { year, month } = parseMonth(typeof params.month === "string" ? params.month : latest.slice(0, 7), today);
+  const weeks = monthGrid(year, month);
+  const shown = plans.filter((p) => p.plan_date >= weeks[0][0] && p.plan_date <= weeks.at(-1)![6]);
+  // Signed links only for the photos on this month's page
+  const urls = await signPaths(supabase, shown.flatMap((p) => (cover.has(p.plan_id) ? [cover.get(p.plan_id)!] : [])));
+  const byDay: Record<Ymd, Memory[]> = {};
+  for (const p of shown)
+    (byDay[p.plan_date] ??= []).push({
+      ...p,
+      photos: count.get(p.plan_id) ?? 0,
+      cover: (cover.has(p.plan_id) && urls.get(cover.get(p.plan_id)!)) || null,
+    });
+  const prev = addMonths(year, month, -1);
+  const next = addMonths(year, month, 1);
 
   return (
     <div>
@@ -61,40 +79,15 @@ export default async function HistoryPage() {
           </Link>
         </p>
       ) : (
-        <ul className="space-y-3">
-          {plans.map((p) => {
-            const n = count.get(p.plan_id) ?? 0;
-            const src = cover.has(p.plan_id) ? urls.get(cover.get(p.plan_id)!) : undefined;
-            return (
-              <li key={p.plan_id}>
-                <Link href={`/album/${p.plan_id}`} className="sq-card flex items-center gap-4 !p-3 transition hover:brightness-[0.98]">
-                  <span className="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-lavender">
-                    {src ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={src} alt="" className="size-full object-cover" />
-                    ) : (
-                      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="text-violet">
-                        <path d="M4 7h3l2-3h6l2 3h3a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1zm8 10a4 4 0 1 0 0-8 4 4 0 0 0 0 8z" />
-                      </svg>
-                    )}
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[17px] font-bold">{p.title}</span>
-                    <span className="sq-muted block truncate">
-                      {p.plan_date === today ? "Today" : dayLabel(p.plan_date)}
-                      {p.start_time && ` · ${hhmm(p.start_time)}`}
-                      {p.location && ` · ${p.location}`}
-                    </span>
-                    <span className="sq-muted block font-semibold">
-                      {n === 0 ? "No photos yet" : n === 1 ? "1 photo" : `${n} photos`}
-                    </span>
-                  </span>
-                  <span aria-hidden="true" className="text-muted">›</span>
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
+        <MemoriesCalendar
+          year={year}
+          month={month}
+          weeks={weeks}
+          today={today}
+          prevMonth={monthKey(prev.year, prev.month)}
+          nextMonth={monthKey(next.year, next.month)}
+          byDay={byDay}
+        />
       )}
     </div>
   );
