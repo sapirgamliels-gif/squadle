@@ -41,7 +41,10 @@ the migrations in `supabase/migrations/` and `docs/schema.json`, which is genera
 | phone | | Unique Israeli mobile number (friends find you by it) | `users.phone` |
 | avatar_url | | Path of the profile photo | `users.avatar_url` |
 | created_at | | When the account was made ("In the squad since") | `users.created_at` |
-| tour_progress { main_tour_completed_at, plan_tour_completed_at, tour_offer { count, seen_at } } | composite | Product tour progress: when each tour was finished or skipped, and how many times the "Take the tour" card was shown and when it was last shown | `users.main_tour_completed_at`, `users.plan_tour_completed_at`, `users.tour_offer_count`, `users.tour_offer_seen_at` |
+| main_tour_completed_at | | When the main product tour was finished or skipped | `users.main_tour_completed_at` |
+| plan_tour_completed_at | | When the plan tour was finished or skipped | `users.plan_tour_completed_at` |
+| tour_offer_count | | How many times the "Take the tour" card was shown | `users.tour_offer_count` |
+| tour_offer_seen_at | | When the "Take the tour" card was last shown | `users.tour_offer_seen_at` |
 | friend_count | *(derived)* | Number of accepted friendships ("Your friends (N)") | count of FRIENDSHIP with status accepted |
 
 ### PLAN — a meetup that a host organizes
@@ -222,6 +225,6 @@ migration 0015 the database enforces both: `invitations.used_by` is unique (`inv
 | 5 | Every M:N → two 1:M through a detail entity holding its attributes, keyed by both keys | All 10 M:N relationships in the database are decomposed (section 2), with status/dates/messages on the detail entities. No M:N diamond remains. |
 | 6 | Weak entity = double rectangle, identifying relationship = double diamond, key = owner key + partial key | The database has no weak entity: no table is identified by an owner's key plus a partial key. The shape appears only in the legend (decision 3: detail entities are regular rectangles). |
 | 7 | ISA = triangle, no cardinality, the subtype inherits the key | The database has no specialization (no ISA). The shape isn't drawn. |
-| 8 | Derived = dashed, not stored; composite branched; only attributes that matter | 8 derived attributes (friend_count, is_past, going_count, marked_count, best_time, poll_state, free_together, vote_count; all computed in queries or the app, none stored). Composite: full_name, when, location_poll, time_window ×2, tour_progress (with tour_offer inside). Every attribute is a real column the app uses. |
+| 8 | Derived = dashed, not stored; composite branched; only attributes that matter | 8 derived attributes (friend_count, is_past, going_count, marked_count, best_time, poll_state, free_together, vote_count; all computed in queries or the app, none stored). Composite: full_name, when, location_poll, time_window ×2. Every attribute is a real column the app uses. |
 | 9 | Entities are nouns, relationships are verbs | USER, PLAN, MEMBERSHIP, … / hosts, marks, owns, sends, joins, votes… |
 | 10 | Matches the real database; nothing invented | Every table is an entity, every foreign key is a relationship, and every other column is an attribute, with its source next to it. The derived attributes are values the app really computes (how each one is computed is listed next to it). The 3D page reads the model from one data file, and a check script compares it with `docs/schema.json` column by column, so the two can't drift apart. |

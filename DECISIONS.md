@@ -140,11 +140,14 @@ Design the database as a relational model normalized to 3NF:
 - "Replay tour" on the profile (above Log out) runs the main tour again, on the demo squad.
 
 ## ERD page (/erd)
-- A 3D entity relationship diagram of the database, in Chen notation as taught in our database course. The conceptual model, the course rules it follows, and where each part comes from in the database are in docs/ERD.md.
+- An entity relationship diagram of the database, in Chen notation as taught in our database course. The conceptual model, the course rules it follows, and where each part comes from in the database are in docs/ERD.md.
 - Public: /erd needs no login (it shows only the database's design, no one's data), so the link can go to the lecturer.
-- Desktop only: under 1024px it shows "Open Squadle on a computer to explore the ERD". The 3D code (three.js) is a separate chunk that only /erd downloads, and only on a wide screen.
-- Default view: entities, relationships and (min,max). Click an entity: the camera moves to it, its attributes unfold around it, and a side panel lists them with their meaning. Point at a relationship: it and its two entities light up, with a sentence reading its (min,max). Reset view, and a legend in Hebrew.
-- The page draws src/app/erd/erd-model.ts, made from docs/ERD.md. `npm run erd:check` compares it with docs/schema.json and docs/ERD.md (every table, column and foreign key mapped, nothing invented, the same (min,max)). Positions are in src/app/erd/erd-layout.ts, placed so no lines cross.
+- Desktop only: under 1024px it shows "Open Squadle on a computer to explore the ERD". The diagram is a separate chunk that only /erd downloads, and only on a wide screen.
+- At most two entities in focus: the current one on the left, one related entity on the right, their relationship's diamond between them and each (min,max) right next to its own entity. Starts on USER. ‹ › (or the arrow keys) go through the current entity's relationships. Its other related entities peek out behind the right one.
+- Click the right entity to move to it (a breadcrumb at the top, Esc goes back). Click the left one to unfold its attributes around it. A mini map of all 20 entities (click a dot to jump), and the whole network faint far behind.
+- On a detail entity, "▶ Play" shows the M:N it replaces, then the split into two one-to-many relationships and the combined key.
+- Light and colorful in the brand palette, slightly 3D (thick shapes, the scene leans with the mouse). No WebGL.
+- The page draws src/app/erd/erd-model.ts, made from docs/ERD.md. `npm run erd:check` compares it with docs/schema.json and docs/ERD.md (every table, column and foreign key mapped, nothing invented, the same (min,max)).
 - The link in the app's header comes with the new header menu (a separate change).
 
 ## Later (not now)

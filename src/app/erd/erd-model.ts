@@ -19,14 +19,10 @@ export const ENTITIES: ErdEntity[] = [
       { name: "phone", kind: "plain", meaning: "Unique Israeli mobile number (friends find you by it)", source: ["users.phone"] },
       { name: "avatar_url", kind: "plain", meaning: "Path of the profile photo", source: ["users.avatar_url"] },
       { name: "created_at", kind: "plain", meaning: "When the account was made (\"In the squad since\")", source: ["users.created_at"] },
-      { name: "tour_progress", kind: "composite", meaning: "Product tour progress: when each tour was finished or skipped, and how many times the \"Take the tour\" card was shown and when it was last shown", source: ["users.main_tour_completed_at", "users.plan_tour_completed_at", "users.tour_offer_count", "users.tour_offer_seen_at"], parts: [
-          { name: "main_tour_completed_at", kind: "plain", meaning: "", source: ["users.main_tour_completed_at"] },
-          { name: "plan_tour_completed_at", kind: "plain", meaning: "", source: ["users.plan_tour_completed_at"] },
-          { name: "tour_offer", kind: "composite", meaning: "", source: ["users.tour_offer_count", "users.tour_offer_seen_at"], parts: [
-              { name: "count", kind: "plain", meaning: "", source: ["users.tour_offer_count"] },
-              { name: "seen_at", kind: "plain", meaning: "", source: ["users.tour_offer_seen_at"] },
-            ] },
-        ] },
+      { name: "main_tour_completed_at", kind: "plain", meaning: "When the main product tour was finished or skipped", source: ["users.main_tour_completed_at"] },
+      { name: "plan_tour_completed_at", kind: "plain", meaning: "When the plan tour was finished or skipped", source: ["users.plan_tour_completed_at"] },
+      { name: "tour_offer_count", kind: "plain", meaning: "How many times the \"Take the tour\" card was shown", source: ["users.tour_offer_count"] },
+      { name: "tour_offer_seen_at", kind: "plain", meaning: "When the \"Take the tour\" card was last shown", source: ["users.tour_offer_seen_at"] },
       { name: "friend_count", kind: "derived", meaning: "Number of accepted friendships (\"Your friends (N)\")", derivedFrom: "count of FRIENDSHIP with status accepted" },
     ],
   },

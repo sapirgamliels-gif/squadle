@@ -4,7 +4,7 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useSyncExternalStore } from "react";
 
-// The 3D code (three.js) is its own chunk, fetched only here and only on a wide screen
+// The diagram is its own chunk, fetched only here and only on a wide screen
 const ErdApp = dynamic(() => import("./erd-app"), {
   ssr: false,
   loading: () => <p className="grid h-dvh place-items-center bg-sky text-[17px] font-semibold text-navy">Loading the ERD…</p>,
@@ -27,7 +27,7 @@ export function ErdView() {
       <div className="sq-card max-w-sm space-y-3">
         <h1 className="font-display text-[28px] leading-tight">Squadle ERD</h1>
         <p className="text-[17px] font-semibold">Open Squadle on a computer to explore the ERD</p>
-        <p className="sq-muted">The 3D diagram of our database needs a wider screen.</p>
+        <p className="sq-muted">The diagram of our database needs a wider screen.</p>
         <Link href="/" className="sq-btn sq-btn--primary">
           Back to Squadle
         </Link>
