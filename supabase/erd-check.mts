@@ -3,6 +3,7 @@
 //   usage: npm run erd:check   (Node 22.18+ runs TypeScript directly)
 import { readFileSync } from "node:fs";
 import { ENTITIES, RELATIONSHIPS } from "../src/app/erd/erd-model.ts";
+import { MN_NAMES } from "../src/app/erd/erd-mn-names.ts";
 import type { ErdAttr } from "../src/app/erd/erd-types.ts";
 
 const root = new URL("..", import.meta.url);
@@ -69,6 +70,14 @@ for (const [, id, a, ca, b, cb] of md.matchAll(/^\| (R\d+) \| [^|]+ \| (\w+) (\(
   const r = RELATIONSHIPS.find((x) => x.id === id);
   if (!r) fail(`${id} is in docs/ERD.md but not in the model`);
   else if (r.a.entity !== a || r.a.card !== ca || r.b.entity !== b || r.b.card !== cb) fail(`${id}: differs from docs/ERD.md`);
+}
+
+// Each detail entity's M:N has the verb docs/ERD.md gives it ("| PARTICIPATION | USER – takes part in – PLAN ...")
+for (const e of ENTITIES.filter((x) => x.detail)) {
+  const n = MN_NAMES[e.id];
+  const row = md.match(new RegExp(`^\\| ${e.id} \\| (\\w+) – ([^–|]+) – (\\w+)`, "m"));
+  if (!n || !row) fail(`${e.id}: no M:N name${row ? " on the page" : " in docs/ERD.md"}`);
+  else if (row[1] !== n.left || row[2].trim() !== n.verb || row[3] !== n.right) fail(`${e.id}: M:N name differs from docs/ERD.md`);
 }
 
 if (problems.length) {

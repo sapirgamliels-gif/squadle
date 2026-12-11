@@ -2,6 +2,7 @@
 // Presentation only: everything comes from erd-model.ts (docs/ERD.md).
 
 import { ENTITIES, RELATIONSHIPS } from "./erd-model";
+import { MN_NAMES } from "./erd-mn-names";
 import type { ErdEntity, ErdRelationship } from "./erd-types";
 
 export const ENTITY: Record<string, ErdEntity> = Object.fromEntries(ENTITIES.map((e) => [e.id, e]));
@@ -38,8 +39,11 @@ const isMany = (card: string) => card.endsWith("N)");
 export function manyToMany(detailId: string) {
   const parents = linksOf(detailId).filter((l) => l.other.card === "(1,1)" && isMany(l.me.card));
   if (!ENTITY[detailId]?.detail || parents.length !== 2) return null;
-  const [p, q] = parents;
+  const name = MN_NAMES[detailId];
+  // read left to right as docs/ERD.md names it ("USER takes part in PLAN")
+  const [p, q] = parents[0].other.entity === name?.left ? parents : [parents[1], parents[0]];
   return {
+    verb: name?.verb ?? "",
     left: { entity: p.other.entity, card: q.me.card, via: p },
     right: { entity: q.other.entity, card: p.me.card, via: q },
   };

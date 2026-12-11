@@ -32,7 +32,6 @@ export function ManyToMany({ detail, step, onReplay, onClose }: { detail: string
   const ey = exit(Y, wy, D2.x, D2.y);
   const edl = exit(DT, wd, D1.x, D1.y);
   const edr = exit(DT, wd, D2.x, D2.y);
-  const label = detail.toLowerCase().replaceAll("_", " ");
   const fade = (on: boolean) => (on ? "" : "erd-hidden");
   return (
     <div className="erd-mn" data-erd-mn={detail} data-erd-step={step}>
@@ -64,7 +63,7 @@ export function ManyToMany({ detail, step, onReplay, onClose }: { detail: string
       <Entity id={right.entity} x={Y.x} y={Y.y} />
 
       {/* before: one M:N diamond, the (min,max) of the M:N */}
-      <Diamond verb={label} x={0} y={X.y} s={split ? 0.2 : 1} className={fade(!split)} />
+      <Diamond verb={mn.verb} x={0} y={X.y} s={split ? 0.2 : 1} className={fade(!split)} />
       <Pill card={left.card} x={X.x + wx / 2 + 10 + pw(left.card) / 2} y={X.y - 36} className={fade(!split)} />
       <Pill card={right.card} x={Y.x - wy / 2 - 10 - pw(right.card) / 2} y={Y.y - 36} className={fade(!split)} />
 
