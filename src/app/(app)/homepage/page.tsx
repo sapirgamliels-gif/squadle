@@ -22,6 +22,7 @@ type PlanRow = {
   location: string | null;
   status: PlanStatus;
 };
+const UPCOMING_LIMIT = 10;
 const PLAN_COLUMNS = "plan_id, host_id, title, plan_date, start_time, location, status";
 
 /** SPEC 2.2 /homepage: the shared month calendar (DECISIONS: the homepage is the calendar) */
@@ -37,7 +38,7 @@ export default async function HomePage({ searchParams }: PageProps<"/homepage">)
   const planId = planParam && /^\d{1,18}$/.test(planParam) ? Number(planParam) : null;
 
   const { supabase, user, profile } = await requireUser();
-  const [{ friends }, groups, slotsRes, datedRes, undatedRes, mineRes, openPlan] = await Promise.all([
+  const [{ friends }, groups, slotsRes, datedRes, undatedRes, upcomingRes, mineRes, openPlan] = await Promise.all([
     getFriendships(supabase, user.id),
     getMyGroups(supabase),
     // RLS returns my slots and the friends' slots I'm allowed to see
@@ -54,6 +55,17 @@ export default async function HomePage({ searchParams }: PageProps<"/homepage">)
     supabase.from("plans").select(PLAN_COLUMNS).gte("plan_date", from).lte("plan_date", to).returns<PlanRow[]>(),
     // Plans without a date yet (not on the calendar grid)
     supabase.from("plans").select(PLAN_COLUMNS).is("plan_date", null).eq("status", "active").returns<PlanRow[]>(),
+    // Upcoming plans (any month), soonest first: a date set, from today on
+    supabase
+      .from("plans")
+      .select(PLAN_COLUMNS)
+      .not("plan_date", "is", null)
+      .gte("plan_date", today)
+      .eq("status", "active")
+      .order("plan_date")
+      .order("start_time", { nullsFirst: false })
+      .limit(UPCOMING_LIMIT)
+      .returns<PlanRow[]>(),
     supabase.from("plan_participants").select("plan_id, status").eq("user_id", user.id).returns<{ plan_id: number; status: ParticipationStatus }[]>(),
     planId ? getPlanDetail(supabase, planId, user.id) : null,
   ]);
@@ -80,6 +92,7 @@ export default async function HomePage({ searchParams }: PageProps<"/homepage">)
   const byTime = (a: CalendarPlan, b: CalendarPlan) => (a.start_time ?? "99").localeCompare(b.start_time ?? "99");
   const plans = (datedRes.data ?? []).map(toCalendarPlan).sort(byTime);
   const undated = (undatedRes.data ?? []).map(toCalendarPlan);
+  const upcoming = (upcomingRes.data ?? []).map(toCalendarPlan);
 
   // The heatmap filter I picked last time (DECISIONS: remembered after a reload)
   const overlapFilter = readOverlapFilter((await cookies()).get(OVERLAP_COOKIE)?.value, user.id);
@@ -103,6 +116,7 @@ export default async function HomePage({ searchParams }: PageProps<"/homepage">)
         slots={slots}
         plans={plans}
         undated={undated}
+        upcoming={upcoming}
         monthParam={typeof params.month === "string" ? params.month : null}
         openPlan={openPlan}
         planNotFound={planParam !== null && !openPlan}

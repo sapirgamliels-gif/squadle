@@ -364,3 +364,15 @@ html[data-splash="seen"] .sq-splash {
     animation: sq-splash-fade 0.4s ease-out forwards;
   }
 }
+
+/* A pop-up that announces something (the poll's result) */
+@keyframes sq-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.85);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}

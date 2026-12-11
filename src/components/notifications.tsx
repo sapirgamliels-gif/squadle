@@ -3,7 +3,7 @@
 import { useBusy } from "@/lib/use-busy";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState, useTransition } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore, useTransition } from "react";
 import { Avatar } from "@/components/avatar";
 import { Overlay } from "@/components/overlay";
 import { markAllRead, notificationItem, unreadCount } from "@/app/(app)/notification-actions";
@@ -54,7 +54,8 @@ export function Notifications(props: {
             const id = (payload.new as { notification_id?: number }).notification_id;
             router.refresh();
             const item = id ? await notificationItem(id).catch(() => null) : null;
-            if (item && !stopped) setToast(item);
+            // A poll's result gets the pop-up (below) instead of a toast
+            if (item && !stopped && !isPollResult(item)) setToast(item);
           },
         )
         .subscribe();
@@ -82,6 +83,13 @@ export function Notifications(props: {
   }, [toast]);
 
   const close = useCallback(() => setOpen(false), []);
+
+  // A poll was decided: a pop-up for everyone in the plan, until they close it (or read it in the panel)
+  const dismissed = useDismissed();
+  const result = demo
+    ? null
+    : (items.filter((n) => !n.read && isPollResult(n) && !dismissed.has(n.notification_id)).at(-1) ?? null);
+
   const openPanel = () => {
     // Opening the panel marks my real notifications as read: never during the demo
     if (demo) return;
@@ -95,6 +103,8 @@ export function Notifications(props: {
       {props.children({ unread, openPanel })}
 
       {toast && !open && !demo && <Toast n={toast} onClose={() => setToast(null)} />}
+
+      {result && !open && <PollResult n={result} onClose={() => dismiss(result.notification_id)} />}
 
       {open && (
         <Overlay title="Notifications" onClose={close}>
@@ -152,6 +162,117 @@ function text(n: NotificationItem) {
 
 const hrefOf = (n: NotificationItem) =>
   n.friendship ? "/profile" : n.plan ? `/homepage?plan=${n.plan.plan_id}` : null;
+
+/**
+ * Something the squad decided together, announced with a pop-up:
+ *  - the place: the poll picked it (no actor), or the host picked on a tie
+ *  - the date and time: the host picked them from "Find a time"
+ */
+const decidedKind = (n: NotificationItem): "place" | "time" | null => {
+  if (!n.plan || n.plan.status !== "active") return null;
+  if (n.type === "location_decided" && n.plan.place_poll && n.plan.location) return "place";
+  if (n.type === "plan_updated" && n.plan.time_poll && n.plan.plan_date) return "time";
+  return null;
+};
+const isPollResult = (n: NotificationItem) => decidedKind(n) !== null;
+
+// Poll results I've closed, kept on this device (the notification itself stays in the panel)
+const DISMISSED_KEY = "sq-poll-results-seen";
+const DISMISSED_EVENT = "sq-poll-results-seen";
+const readDismissed = () => {
+  try {
+    return localStorage.getItem(DISMISSED_KEY) ?? "";
+  } catch {
+    return "";
+  }
+};
+const subscribeDismissed = (cb: () => void) => {
+  window.addEventListener(DISMISSED_EVENT, cb);
+  window.addEventListener("storage", cb);
+  return () => {
+    window.removeEventListener(DISMISSED_EVENT, cb);
+    window.removeEventListener("storage", cb);
+  };
+};
+function useDismissed() {
+  const raw = useSyncExternalStore(subscribeDismissed, readDismissed, () => "");
+  return new Set(raw.split(",").filter(Boolean).map(Number));
+}
+function dismiss(id: number) {
+  const ids = [...new Set([...readDismissed().split(",").filter(Boolean), String(id)])].slice(-50);
+  try {
+    localStorage.setItem(DISMISSED_KEY, ids.join(","));
+  } catch {}
+  window.dispatchEvent(new Event(DISMISSED_EVENT));
+}
+
+const longDay = (date: string) =>
+  new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "short", timeZone: "UTC" }).format(
+    new Date(`${date}T00:00:00Z`),
+  );
+/** "Saturday 19 Dec, 20:00" (or just the day) */
+const when = (plan: NonNullable<NotificationItem["plan"]>) =>
+  plan.plan_date ? longDay(plan.plan_date) + (plan.start_time ? `, ${plan.start_time.slice(0, 5)}` : "") : null;
+
+/** What was decided, big, and the rest of the plan under it */
+function resultText(n: NotificationItem) {
+  const plan = n.plan!;
+  if (decidedKind(n) === "time")
+    return { main: when(plan)!, rest: [plan.title, plan.location && `at ${plan.location}`].filter(Boolean).join(" · ") };
+  return { main: `We're going to ${plan.location}`, rest: [plan.title, when(plan)].filter(Boolean).join(" · ") };
+}
+
+const CONFETTI = ["#F7457A", "#FF8A1F", "#2F6BFF", "#12B886", "#7B5CFF"];
+
+/** What the squad decided (the place, or the date and time), announced in the middle of the screen */
+function PollResult({ n, onClose }: { n: NotificationItem; onClose: () => void }) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [onClose]);
+  const { main, rest } = resultText(n);
+  return (
+    <div className="fixed inset-0 z-[60] flex items-center justify-center p-6">
+      <button type="button" aria-label="Close" className="absolute inset-0 bg-navy/45" onClick={onClose} />
+      <div
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby="poll-result-title"
+        aria-describedby="poll-result-text"
+        className="relative w-full max-w-sm overflow-hidden rounded-[28px] bg-white px-6 pt-8 pb-6 text-center text-navy shadow-[0_16px_50px_rgba(29,43,83,0.35)] motion-safe:animate-[sq-pop_0.35s_cubic-bezier(0.3,1.5,0.6,1)]"
+      >
+        {/* A little confetti in the friend colors */}
+        <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-24">
+          {CONFETTI.map((c, i) => (
+            <span
+              key={c}
+              className="absolute rounded-full"
+              style={{
+                backgroundColor: c,
+                width: i % 2 ? 10 : 14,
+                height: i % 2 ? 10 : 14,
+                left: `${10 + i * 19}%`,
+                top: i % 2 ? 14 : 30,
+                opacity: 0.9,
+              }}
+            />
+          ))}
+        </div>
+        <h2 id="poll-result-title" className="relative mt-6 font-display text-[32px] leading-tight">
+          It&apos;s decided! 🎉
+        </h2>
+        <p id="poll-result-text" className="relative mt-2 text-[19px] font-bold leading-snug text-balance">
+          {main}
+        </p>
+        <p className="sq-muted relative mt-1 font-semibold text-balance">{rest}</p>
+        <button type="button" autoFocus className="sq-btn sq-btn--primary relative mt-6" onClick={onClose}>
+          Yay, got it
+        </button>
+      </div>
+    </div>
+  );
+}
 
 /** A new notification, shown briefly under the header */
 function Toast({ n, onClose }: { n: NotificationItem; onClose: () => void }) {
