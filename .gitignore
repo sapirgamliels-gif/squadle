@@ -44,3 +44,11 @@ next-env.d.ts
 # supabase cli
 supabase/.temp/
 supabase/.branches/
+
+# local demo recording (demo/): its build, local storage, seed output and working files
+/.next-demo/
+/demo/node_modules/
+/demo/.storage/
+/demo/.seed.json
+/demo/out/
+/demo/videos/

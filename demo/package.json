@@ -1,0 +1,11 @@
+{
+  "name": "squadle-demo",
+  "private": true,
+  "type": "module",
+  "description": "Local-only demo tooling: a Supabase stand-in on local PostgreSQL, seed data and the Playwright recording",
+  "dependencies": {
+    "@supabase/supabase-js": "^2.120.0",
+    "pg": "^8.16.0",
+    "ws": "^8.18.0"
+  }
+}

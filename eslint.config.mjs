@@ -12,6 +12,9 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // The local demo recording's build (demo/run.sh)
+    ".next-demo/**",
+    "demo/node_modules/**",
   ]),
 ]);
 
