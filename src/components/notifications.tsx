@@ -163,8 +163,18 @@ function text(n: NotificationItem) {
 const hrefOf = (n: NotificationItem) =>
   n.friendship ? "/profile" : n.plan ? `/homepage?plan=${n.plan.plan_id}` : null;
 
-/** The poll picked the place (no actor: the poll decided; with one: the host picked on a tie) */
-const isPollResult = (n: NotificationItem) => n.type === "location_decided" && !!n.plan?.from_poll && n.plan.status === "active";
+/**
+ * Something the squad decided together, announced with a pop-up:
+ *  - the place: the poll picked it (no actor), or the host picked on a tie
+ *  - the date and time: the host picked them from "Find a time"
+ */
+const decidedKind = (n: NotificationItem): "place" | "time" | null => {
+  if (!n.plan || n.plan.status !== "active") return null;
+  if (n.type === "location_decided" && n.plan.place_poll && n.plan.location) return "place";
+  if (n.type === "plan_updated" && n.plan.time_poll && n.plan.plan_date) return "time";
+  return null;
+};
+const isPollResult = (n: NotificationItem) => decidedKind(n) !== null;
 
 // Poll results I've closed, kept on this device (the notification itself stays in the panel)
 const DISMISSED_KEY = "sq-poll-results-seen";
@@ -196,27 +206,32 @@ function dismiss(id: number) {
   window.dispatchEvent(new Event(DISMISSED_EVENT));
 }
 
-/** "Saturday 20 Dec, 20:00 at Café Xoho" (whatever of the date, time and place is set) */
-function resultLine(plan: NonNullable<NotificationItem["plan"]>) {
-  const when = plan.plan_date
-    ? new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "short", timeZone: "UTC" }).format(
-        new Date(`${plan.plan_date}T00:00:00Z`),
-      ) + (plan.start_time ? `, ${plan.start_time.slice(0, 5)}` : "")
-    : null;
-  const where = plan.location ? `at ${plan.location}` : null;
-  return when && where ? `${when} ${where}` : (when ?? (where ? `It's ${where}` : ""));
+const longDay = (date: string) =>
+  new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "short", timeZone: "UTC" }).format(
+    new Date(`${date}T00:00:00Z`),
+  );
+/** "Saturday 19 Dec, 20:00" (or just the day) */
+const when = (plan: NonNullable<NotificationItem["plan"]>) =>
+  plan.plan_date ? longDay(plan.plan_date) + (plan.start_time ? `, ${plan.start_time.slice(0, 5)}` : "") : null;
+
+/** What was decided, big, and the rest of the plan under it */
+function resultText(n: NotificationItem) {
+  const plan = n.plan!;
+  if (decidedKind(n) === "time")
+    return { main: when(plan)!, rest: [plan.title, plan.location && `at ${plan.location}`].filter(Boolean).join(" · ") };
+  return { main: `We're going to ${plan.location}`, rest: [plan.title, when(plan)].filter(Boolean).join(" · ") };
 }
 
 const CONFETTI = ["#F7457A", "#FF8A1F", "#2F6BFF", "#12B886", "#7B5CFF"];
 
-/** The poll's result, announced in the middle of the screen */
+/** What the squad decided (the place, or the date and time), announced in the middle of the screen */
 function PollResult({ n, onClose }: { n: NotificationItem; onClose: () => void }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, [onClose]);
-  const plan = n.plan!;
+  const { main, rest } = resultText(n);
   return (
     <div className="fixed inset-0 z-[60] flex items-center justify-center p-6">
       <button type="button" aria-label="Close" className="absolute inset-0 bg-navy/45" onClick={onClose} />
@@ -248,9 +263,9 @@ function PollResult({ n, onClose }: { n: NotificationItem; onClose: () => void }
           It&apos;s decided! 🎉
         </h2>
         <p id="poll-result-text" className="relative mt-2 text-[19px] font-bold leading-snug text-balance">
-          {resultLine(plan)}
+          {main}
         </p>
-        <p className="sq-muted relative mt-1 font-semibold">{plan.title}</p>
+        <p className="sq-muted relative mt-1 font-semibold text-balance">{rest}</p>
         <button type="button" autoFocus className="sq-btn sq-btn--primary relative mt-6" onClick={onClose}>
           Yay, got it
         </button>

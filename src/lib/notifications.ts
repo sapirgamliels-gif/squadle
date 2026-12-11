@@ -26,10 +26,12 @@ export type NotificationPlan = {
   plan_date: string | null;
   start_time: string | null;
   /** The place was (or is being) chosen in a poll */
-  from_poll: boolean;
+  place_poll: boolean;
+  /** The date and time were found with "Find a time" (people marked when they're free) */
+  time_poll: boolean;
 };
 
-type PlanRow = Omit<NotificationPlan, "from_poll"> & { location_poll_opened_at: string | null };
+type PlanRow = Omit<NotificationPlan, "place_poll" | "time_poll"> & { location_poll_opened_at: string | null };
 
 type Row = {
   notification_id: number;
@@ -69,6 +71,12 @@ async function toItems(supabase: SupabaseClient, me: string, rows: Row[]): Promi
     ? await supabase.from("plan_participants").select("plan_id, status").eq("user_id", me).in("plan_id", planIds)
     : { data: [] as { plan_id: number; status: ParticipationStatus }[] };
   const myStatus = new Map((mine ?? []).map((r) => [r.plan_id, r.status as ParticipationStatus]));
+  // Plans whose date came out of "Find a time": someone marked availability in them (RLS: plans I'm in)
+  const updated = [...new Set(rows.filter((r) => r.type === "plan_updated" && r.plan_id).map((r) => r.plan_id!))];
+  const { data: marked } = updated.length
+    ? await supabase.from("plan_availability").select("plan_id").in("plan_id", updated).limit(1000)
+    : { data: [] as { plan_id: number }[] };
+  const timePoll = new Set((marked ?? []).map((r) => r.plan_id));
 
   return rows.map((r) => ({
     notification_id: r.notification_id,
@@ -83,7 +91,8 @@ async function toItems(supabase: SupabaseClient, me: string, rows: Row[]): Promi
       location: r.plan.location,
       plan_date: r.plan.plan_date,
       start_time: r.plan.start_time,
-      from_poll: r.plan.location_poll_opened_at !== null,
+      place_poll: r.plan.location_poll_opened_at !== null,
+      time_poll: timePoll.has(r.plan.plan_id),
     },
     plan_id: r.plan_id,
     friendship: r.friendship,

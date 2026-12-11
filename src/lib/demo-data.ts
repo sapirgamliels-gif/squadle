@@ -160,7 +160,7 @@ export function buildDemo(me: Person, today: Ymd): DemoData {
       created_at: new Date(Date.now() - 20 * 60000).toISOString(),
       read: false,
       actor: noam,
-      plan: { plan_id: -1, title: "Friday drinks", status: "active", location: null, plan_date: null, start_time: null, from_poll: false },
+      plan: { plan_id: -1, title: "Friday drinks", status: "active", location: null, plan_date: null, start_time: null, place_poll: false, time_poll: false },
       plan_id: -1,
       friendship: null,
       my_plan_status: null,

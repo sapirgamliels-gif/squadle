@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Overlay } from "@/components/overlay";
 import type { PlanDetail } from "@/lib/plans";
-import { WEEKDAYS, monthLabel, type Ymd } from "@/lib/calendar";
+import { WEEKDAYS, hhmm, monthLabel, type Ymd } from "@/lib/calendar";
 import { overlapWindows, heat, type OverlapWindow } from "@/lib/overlap";
 import type { GroupOption } from "@/components/audience-picker";
 import type { Person } from "@/lib/types";
@@ -31,6 +31,8 @@ export type CalendarProps = {
   slots: CalendarSlot[];
   plans: CalendarPlan[];
   undated: CalendarPlan[];
+  /** Plans with a date, from today on, soonest first */
+  upcoming: CalendarPlan[];
   monthParam: string | null;
   openPlan: PlanDetail | null;
   planNotFound: boolean;
@@ -54,6 +56,10 @@ export function Calendar(props: CalendarProps) {
   // My real data stays as it is underneath and comes back the moment the tour ends.
   const { demo, demoPlanOpen } = useTour();
   const { friends, groups, slots, plans, undated } = demo ?? props;
+  // The tour's demo has no upcoming list of its own: its dated plans from today on
+  const upcoming = demo
+    ? demo.plans.filter((p) => p.plan_date && p.plan_date >= today && p.status === "active")
+    : props.upcoming;
   const openPlan = demo ? (demoPlanOpen ? demo.fridayDrinks : null) : props.openPlan;
   const planNotFound = !demo && props.planNotFound;
   const [picked, pickFilter] = useState<Filter>(props.overlapFilter);
@@ -235,6 +241,28 @@ export function Calendar(props: CalendarProps) {
         </div>
       </div>
 
+      {upcoming.length > 0 && (
+        <section className="space-y-2" aria-labelledby="upcoming-title">
+          <h2 id="upcoming-title" className="sq-section">
+            Upcoming plans
+          </h2>
+          <ul className="space-y-2">
+            {upcoming.map((p) => (
+              <li key={p.plan_id}>
+                <Link href={planHref(p.plan_id)} scroll={false} className="sq-card flex items-center gap-3 !py-3">
+                  <DateChip date={p.plan_date!} />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-bold">{p.title}</span>
+                    <span className="sq-muted block">{upcomingLine(p)}</span>
+                  </span>
+                  <span aria-hidden="true" className="text-xl">›</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       {undated.length > 0 && (
         <section className="space-y-2">
           <h2 className="sq-section">No date yet</h2>
@@ -359,5 +387,25 @@ function Legend() {
         </ul>
       )}
     </div>
+  );
+}
+
+/** "Tue 15 Dec · 19:00 · The bar" */
+function upcomingLine(p: CalendarPlan) {
+  const day = new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }).format(
+    new Date(`${p.plan_date}T00:00:00Z`),
+  );
+  return [day, p.start_time ? hhmm(p.start_time) : "Time to be decided", p.location].filter(Boolean).join(" · ");
+}
+
+/** The day of the month on a small colored tile, like a calendar page */
+function DateChip({ date }: { date: Ymd }) {
+  const d = new Date(`${date}T00:00:00Z`);
+  const month = new Intl.DateTimeFormat("en-GB", { month: "short", timeZone: "UTC" }).format(d);
+  return (
+    <span aria-hidden="true" className="flex size-11 shrink-0 flex-col items-center justify-center rounded-2xl bg-pink text-white">
+      <span className="text-[11px] leading-none font-bold uppercase">{month}</span>
+      <span className="text-[18px] leading-tight font-extrabold">{d.getUTCDate()}</span>
+    </span>
   );
 }

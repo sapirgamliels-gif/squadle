@@ -9,7 +9,7 @@ These decisions override SPEC.md wherever the two differ.
 
 ## Homepage
 - The homepage (/homepage) is the calendar. Month view, navigate between months, day cells show plans, my free time and friends' visible free time.
-- Homepage order: "Make a plan", the overlap filter, the calendar, the plans without a date, then Memories.
+- Homepage order: "Make a plan", the overlap filter, the calendar, Upcoming plans (plans with a date from today on, any month, soonest first: name, date and time, place; up to 10), No date yet (active plans with no date), then Memories.
 - The Squadle logo in the header links to the homepage. The header shows the logo only (no tagline).
 - Header menu: one button on the right of the header (a rounded white frame with 2×3 dots in the friend colors, the green one a little bigger: "the day everyone's free"). Unread notifications show as a small white badge with the count on its corner. It opens a small card: Profile (my avatar and name), Notifications (with the unread count; opens the notifications panel) and ERD (/erd, on screens 1024px and wider only). It closes on a tap outside it or Escape.
 - Splash: when the app opens, a navy screen for about 1.5 seconds: four dots in the friend colors fly in from the corners and shrink into the middle, the logo pops out of that point and "Shared schedule with the squad." fades in under it, then it fades into the app. Once per browser session (not on every page), skippable by a tap, and a plain fade with reduced motion.
@@ -107,7 +107,7 @@ These decisions override SPEC.md wherever the two differ.
 - MVP: in-app notifications only. No push, no email.
 - Real-time: new notifications appear immediately, without refreshing (Supabase Realtime). The header menu's badge updates live, and a small toast briefly shows the new notification (e.g. "Dana marked her availability for Friday drinks").
 - Inside an open plan, new availability marks and location suggestions also appear live.
-- A poll's result (the place it picked, or the host's pick on a tie) also pops up in the middle of the screen for everyone in the plan: "It's decided! 🎉" with the date, time and place, and a button to close it. It shows while the notification is unread and until it's closed on that device; the notification stays in the panel.
+- What the squad decided together also pops up in the middle of the screen for everyone told about it: "It's decided! 🎉" with what was decided, and a button to close it. Two kinds: the place (the poll picked it, or the host picked on a tie: "We're going to …") and the date and time (the host picked them in a plan where people used Find a time). A date set without Find a time, or a place set without a poll, gets only the notification. It shows while the notification is unread and until it's closed on that device; the notification stays in the panel.
 
 ## Database design rules
 Design the database as a relational model normalized to 3NF:
