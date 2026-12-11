@@ -12,6 +12,9 @@ export type UserProfile = {
   /** Product tour progress (DECISIONS "Product tour"): null until finished or skipped */
   main_tour_completed_at: string | null;
   plan_tour_completed_at: string | null;
+  /** The "Take the tour" card: how many visits showed it (0-2, 2: never again) and when it last did */
+  tour_offer_count: number;
+  tour_offer_seen_at: string | null;
 };
 
 /** Another person, as others see them (no email or phone) */

@@ -2,7 +2,7 @@
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { completeTour } from "@/app/(app)/tour-actions";
+import { completeTour, seeTourOffer } from "@/app/(app)/tour-actions";
 import { todayIL } from "@/lib/calendar";
 import { buildDemo, type DemoData } from "@/lib/demo-data";
 import type { LinkInvite } from "@/lib/link-invite";
@@ -21,10 +21,14 @@ type TourContext = {
   startMain: () => void;
   /** Signed up through a plan link (null: no, or nothing left to show) */
   linkInvite: LinkInvite | null;
-  /** The "Take the tour" card: people who had the plan tour on an earlier visit, not the main one */
+  /** The "Take the tour" card (people who had the plan tour, not the main one): show it now */
   offerMainTour: boolean;
-  /** Not now: counts as a skipped tour */
-  dismissMainTour: () => void;
+  /** The card is on screen: counts this visit as one of its two */
+  offerShown: () => void;
+  /** Take the tour: starts the main tour, and the card never comes back */
+  takeOffer: () => void;
+  /** Not now: hides the card for this visit (the next visit may show it once more) */
+  dismissOffer: () => void;
 };
 
 const Ctx = createContext<TourContext>({
@@ -33,8 +37,13 @@ const Ctx = createContext<TourContext>({
   startMain: () => {},
   linkInvite: null,
   offerMainTour: false,
-  dismissMainTour: () => {},
+  offerShown: () => {},
+  takeOffer: () => {},
+  dismissOffer: () => {},
 });
+
+/** Opening the app again this long after the card last showed is a new visit (the card's second chance) */
+const NEW_VISIT_MS = 30 * 60 * 1000;
 
 /** The demo squad while the tour shows it, else null (display only: nothing in it is ever saved) */
 export const useDemo = () => useContext(Ctx).demo;
@@ -44,7 +53,7 @@ export const useTour = () => useContext(Ctx);
  * The first-time product tour (DECISIONS "Product tour").
  * - New users: the main tour on /homepage, then /profile, over a made-up demo squad.
  * - People who signed up through a plan link: a short tour of that real plan instead, no demo data;
- *   on their next visit a "Take the tour" card offers the main one.
+ *   then a "Take the tour" card offers the main one: right after, and once more on their next visit.
  * Finished or skipped is saved on the person's own row (main_tour_completed_at / plan_tour_completed_at),
  * so it doesn't come back on another device. Replay tour (profile) runs the main tour again.
  */
@@ -53,12 +62,16 @@ export function TourProvider({
   mainCompletedAt,
   planCompletedAt,
   linkInvite,
+  offerCount,
+  offerSeenAt,
   children,
 }: {
   me: Person;
   mainCompletedAt: string | null;
   planCompletedAt: string | null;
   linkInvite: LinkInvite | null;
+  offerCount: number;
+  offerSeenAt: string | null;
   children: React.ReactNode;
 }) {
   const router = useRouter();
@@ -67,8 +80,20 @@ export function TourProvider({
   const [tour, setTour] = useState<{ kind: Kind; index: number; dir: 1 | -1 } | null>(null);
   const [mainDone, setMainDone] = useState(mainCompletedAt !== null);
   const [planDone, setPlanDone] = useState(planCompletedAt !== null);
-  // Only from an earlier visit: right after the plan tour, the card would be too much
-  const planDoneEarlier = planCompletedAt !== null;
+  // The "Take the tour" card, as saved when this visit began (the layout stays mounted for the
+  // whole visit): never shown yet, or shown once on a visit that has ended
+  const [offerOpen] = useState(
+    () =>
+      offerCount === 0 ||
+      (offerCount === 1 && (offerSeenAt === null || Date.now() - Date.parse(offerSeenAt) > NEW_VISIT_MS)),
+  );
+  const [offerClosed, setOfferClosed] = useState(false);
+  const offerCounted = useRef(false);
+  const offerShown = useCallback(() => {
+    if (offerCounted.current) return;
+    offerCounted.current = true;
+    void seeTourOffer(offerCount === 0 ? 1 : 2);
+  }, [offerCount]);
   // Plans whose tour found nothing to show (e.g. not visible yet): don't try again this visit
   const triedPlans = useRef(new Set<string>());
   const shown = useRef(0);
@@ -138,8 +163,15 @@ export function TourProvider({
     demoPlanOpen: !!demo && !!step?.sheet,
     startMain,
     linkInvite: planDone ? null : linkInvite,
-    offerMainTour: !tour && !mainDone && planDoneEarlier,
-    dismissMainTour: () => finish("main"),
+    offerMainTour: !tour && !mainDone && planDone && offerOpen && !offerClosed,
+    offerShown,
+    takeOffer: () => {
+      setOfferClosed(true);
+      offerCounted.current = true;
+      void seeTourOffer(2);
+      startMain();
+    },
+    dismissOffer: () => setOfferClosed(true),
   };
 
   return (

@@ -1136,7 +1136,8 @@
                 "CHECK ((email = lower(email)))",
                 "CHECK ((length(TRIM(BOTH FROM first_name)) > 0))",
                 "CHECK ((length(TRIM(BOTH FROM last_name)) > 0))",
-                "CHECK ((phone ~ '^0\\d{8,9}$'::text))"
+                "CHECK ((phone ~ '^0\\d{8,9}$'::text))",
+                "CHECK (((tour_offer_count >= 0) AND (tour_offer_count <= 2)))"
             ],
             "unique": [
                 "CREATE UNIQUE INDEX users_email_key ON public.users USING btree (email)",
@@ -1212,6 +1213,22 @@
                 },
                 {
                     "name": "plan_tour_completed_at",
+                    "type": "timestamp with time zone",
+                    "default": null,
+                    "nullable": true,
+                    "references": null,
+                    "primary_key": false
+                },
+                {
+                    "name": "tour_offer_count",
+                    "type": "smallint",
+                    "default": "0",
+                    "nullable": false,
+                    "references": null,
+                    "primary_key": false
+                },
+                {
+                    "name": "tour_offer_seen_at",
                     "type": "timestamp with time zone",
                     "default": null,
                     "nullable": true,
